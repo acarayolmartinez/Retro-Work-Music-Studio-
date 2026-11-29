@@ -22,7 +22,11 @@ int main() {
 #endif
     assert(config.allows_path("track.wav"));
     assert(config.allows_path("track.wave"));
+#ifdef RMS_ENABLE_SNDFILE
+    assert(config.allows_path("track.flac"));
+#else
     assert(!config.allows_path("track.flac"));
+#endif
     assert(config.is_valid());
     assert(config.validation_error().empty());
 
