@@ -188,7 +188,11 @@ void MainFrame::on_open_audio(wxCommandEvent&) {
         "Open audio file",
         wxEmptyString,
         wxEmptyString,
+#ifdef RMS_ENABLE_SNDFILE
+        "Audio files (*.wav;*.wave;*.mp3;*.flac;*.ogg;*.oga)|*.wav;*.wave;*.mp3;*.flac;*.ogg;*.oga",
+#else
         "WAV audio (*.wav;*.wave)|*.wav;*.wave",
+#endif
         wxFD_OPEN | wxFD_FILE_MUST_EXIST);
 
     if (dialog.ShowModal() != wxID_OK)
