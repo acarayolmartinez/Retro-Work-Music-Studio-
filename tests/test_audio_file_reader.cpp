@@ -91,6 +91,32 @@ void test_bit_depth(std::uint16_t bits, const std::string& path) {
     std::remove(path.c_str());
 }
 
+
+void test_rejects_non_wav_header(const std::string& path) {
+    {
+        std::ofstream out(path.c_str(), std::ios::binary);
+        const unsigned char bytes[] = {
+            0x86, 0xb4, 0x96, 0x5f, 0x19, 0x3e, 0x2d, 0x0d,
+            0x27, 0x2b, 0x5a, 0xa8, 0xb8, 0xa1, 0xe1, 0xfa
+        };
+        out.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
+    }
+
+    bool informative_error = false;
+    try {
+        rms::audio::AudioFileReader::read_wav(path);
+    } catch (const std::runtime_error& error) {
+        const std::string message(error.what());
+        informative_error =
+            message.find("missing RIFF/WAVE signature") != std::string::npos &&
+            message.find("wrong extension") != std::string::npos;
+    }
+    std::remove(path.c_str());
+    if (!informative_error) {
+        throw std::runtime_error("Non-WAV data did not produce a useful diagnostic.");
+    }
+}
+
 void test_rejects(const std::string& path) {
     write_fixture(path, 16, 1, 3);
     bool rejected = false;
@@ -117,6 +143,7 @@ int main() {
             throw std::runtime_error("Stereo WAV metadata was not read correctly.");
         }
         test_rejects("rms_test_non_pcm.wav");
+        test_rejects_non_wav_header("rms_test_invalid_header.wav");
         std::cout << "All AudioFileReader tests passed.\n";
         return 0;
     } catch (const std::exception& error) {
