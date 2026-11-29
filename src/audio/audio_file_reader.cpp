@@ -64,9 +64,29 @@ AudioBuffer AudioFileReader::read_wav(const std::string& path) {
 
     const std::vector<unsigned char> data(
         (std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    if (data.size() < 12 || !has_id(data, 0, "RIFF") ||
-        !has_id(data, 8, "WAVE")) {
-        throw std::runtime_error("Invalid WAV: missing RIFF/WAVE header.");
+    if (data.size() < 12) {
+        throw std::runtime_error(
+            "Invalid WAV: file is too small to contain a RIFF/WAVE header.");
+    }
+    if (!has_id(data, 0, "RIFF") || !has_id(data, 8, "WAVE")) {
+        std::string detected_type = "unrecognized binary or text data";
+        if (has_id(data, 0, "ID3")) {
+            detected_type = "an MP3 file (ID3 signature)";
+        } else if (has_id(data, 0, "fLaC")) {
+            detected_type = "a FLAC file";
+        } else if (has_id(data, 0, "OggS")) {
+            detected_type = "an Ogg container";
+        } else if (has_id(data, 0, "FORM")) {
+            detected_type = "an IFF container";
+        } else if (has_id(data, 0, "RIFF")) {
+            detected_type = "a RIFF container that is not WAVE";
+        } else if (data[0] == '<') {
+            detected_type = "text or an HTML/XML response";
+        }
+        throw std::runtime_error(
+            "Invalid WAV: missing RIFF/WAVE signature. Detected " +
+            detected_type +
+            ". The file may have the wrong extension, be damaged, or be an incomplete download.");
     }
 
     const std::uint32_t riff_size = read_u32(data, 4);
