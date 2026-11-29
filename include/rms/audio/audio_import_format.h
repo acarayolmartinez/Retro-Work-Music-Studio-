@@ -9,7 +9,10 @@ namespace audio {
 
 enum class AudioImportFormat {
     Unknown,
-    Wav
+    Wav,
+    Mp3,
+    Flac,
+    Ogg
 };
 
 // Detects supported formats from filename extensions only; it does not inspect file contents.
