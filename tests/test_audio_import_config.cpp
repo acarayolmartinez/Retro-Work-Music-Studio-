@@ -9,12 +9,17 @@ int main() {
     assert(config.allow_wav);
     assert(config.allow_wave);
     assert(!config.allow_unknown_extensions);
-#ifndef RMS_ENABLE_SNDFILE
+#ifdef RMS_ENABLE_SNDFILE
+    assert(config.allow_mp3);
+    assert(config.allow_flac);
+    assert(config.allow_ogg);
+    assert(config.allowed_extensions().size() == 6);
+#else
     assert(!config.allow_mp3);
     assert(!config.allow_flac);
     assert(!config.allow_ogg);
-#endif
     assert(config.allowed_extensions().size() == 2);
+#endif
     assert(config.allows_path("track.wav"));
     assert(config.allows_path("track.wave"));
     assert(!config.allows_path("track.flac"));
@@ -39,6 +44,9 @@ int main() {
     assert(config.allows_path("track.ogg"));
     config.allow_unknown_extensions = true;
     assert(config.allows_path("track.aiff"));
+    config.allow_mp3 = false;
+    config.allow_flac = false;
+    config.allow_ogg = false;
     assert(config.allowed_extensions().empty());
 
     std::cout << "AudioImportConfig tests passed.\n";
