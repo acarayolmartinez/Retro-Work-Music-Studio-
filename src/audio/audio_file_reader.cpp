@@ -1,4 +1,5 @@
 #include "rms/audio/audio_file_reader.h"
+#include "rms/audio/audio_import_format.h"
 
 #include <cmath>
 #include <cstdint>
@@ -7,6 +8,10 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+
+#ifdef RMS_ENABLE_SNDFILE
+#include <sndfile.h>
+#endif
 
 namespace rms {
 namespace audio {
