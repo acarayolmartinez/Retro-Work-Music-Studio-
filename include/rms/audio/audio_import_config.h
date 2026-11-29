@@ -13,6 +13,9 @@ struct AudioImportConfig {
     std::size_t frames_per_waveform_point;
     bool allow_wav;
     bool allow_wave;
+    bool allow_mp3;
+    bool allow_flac;
+    bool allow_ogg;
     bool allow_unknown_extensions;
 
     AudioImportConfig();
