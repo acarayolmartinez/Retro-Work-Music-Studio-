@@ -34,14 +34,25 @@ public:
     explicit WaveformView(wxWindow* parent)
         : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                   wxBORDER_SIMPLE),
-          points_() {
+          points_(),
+          playhead_fraction_(-1.0) {
         SetBackgroundStyle(wxBG_STYLE_PAINT);
         Bind(wxEVT_PAINT, &WaveformView::on_paint, this);
     }
 
     void set_waveform(const std::vector<audio::WaveformPoint>& points) {
         points_ = points;
+        playhead_fraction_ = -1.0;
         Refresh();
+    }
+
+    void set_playhead(double fraction) {
+        if (fraction < 0.0)
+            fraction = 0.0;
+        if (fraction > 1.0)
+            fraction = 1.0;
+        playhead_fraction_ = fraction;
+        Refresh(false);
     }
 
 private:
@@ -87,11 +98,19 @@ private:
                 static_cast<int>(point.maximum * amplitude);
             const int bottom = center -
                 static_cast<int>(point.minimum * amplitude);
-            dc.DrawLine(x, top, x, bottom);
+                dc.DrawLine(x, top, x, bottom);
+        }
+
+        if (playhead_fraction_ >= 0.0) {
+            const int playhead_x = static_cast<int>(
+                playhead_fraction_ * static_cast<double>(width - 1));
+            dc.SetPen(wxPen(wxColour(255, 190, 75), 2));
+            dc.DrawLine(playhead_x, 0, playhead_x, height);
         }
     }
 
     std::vector<audio::WaveformPoint> points_;
+    double playhead_fraction_;
 };
 
 wxBEGIN_EVENT_TABLE(MainFrame, wxFrame)
@@ -224,6 +243,7 @@ void MainFrame::on_play(wxCommandEvent&) {
 void MainFrame::on_stop(wxCommandEvent&) {
     playback_timer_.Stop();
     playback_controller_.stop();
+    waveform_view_->set_playhead(0.0);
     refresh_transport_status();
     SetStatusText("Playback stopped");
 }
@@ -237,6 +257,7 @@ void MainFrame::on_playback_timer(wxTimerEvent&) {
     }
 
     const double position = playback_controller_.position_seconds();
+    refresh_playhead();
     const double duration =
         static_cast<double>(playback_controller_.duration_frames()) /
         static_cast<double>(project_manager_.project().audio()->sample_rate());
@@ -290,6 +311,19 @@ void MainFrame::refresh_project_view() {
 void MainFrame::refresh_transport_status() {
     play_button_->Enable(playback_controller_.has_audio());
     stop_button_->Enable(playback_controller_.has_output());
+}
+
+void MainFrame::refresh_playhead() {
+    const std::size_t duration = playback_controller_.duration_frames();
+    if (duration == 0) {
+        waveform_view_->set_playhead(0.0);
+        return;
+    }
+
+    const double fraction =
+        static_cast<double>(playback_controller_.position_frame()) /
+        static_cast<double>(duration);
+    waveform_view_->set_playhead(fraction);
 }
 
 void MainFrame::on_exit(wxCommandEvent&) {
