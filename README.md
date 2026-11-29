@@ -26,6 +26,7 @@ The entire application, including its desktop interface, will be developed in **
 - CMake for cross-platform build configuration.
 - A modular architecture separating core/domain, audio, DSP, analysis, and desktop UI.
 - PortAudio as the initial candidate for cross-platform audio I/O.
+- Optional libsndfile backend for additional audio formats (MP3, FLAC and Ogg where supported by the installed libsndfile build).
 - Custom DSP utilities, with an FFT implementation to be selected (own implementation or a compatible library).
 - wxWidgets 3.2 for the optional native desktop interface.
 - CTest plus a C++11-compatible testing framework.
@@ -67,6 +68,17 @@ cmake --build build-desktop -j$(nproc)
 
 The default build keeps `RMS_BUILD_DESKTOP=OFF`, so the core application and tests do not require wxWidgets. In the desktop app, choose **File → Open Audio…** to load a PCM WAV file and view its waveform.
 
+Additional formats can be enabled with libsndfile. On Linux Mint 22.x / Ubuntu 24.04:
+
+```sh
+sudo apt install libsndfile1-dev pkg-config
+cmake -S . -B build-audio   -DRMS_BUILD_TESTS=ON   -DRMS_ENABLE_SNDFILE=ON
+cmake --build build-audio -j$(nproc)
+ctest --test-dir build-audio --output-on-failure
+```
+
+MP3, FLAC and Ogg decoding depends on the codecs compiled into the installed libsndfile package. WAV continues to use the native RMS PCM reader.
+
 Real playback is optional and uses PortAudio. On Linux Mint 22.x / Ubuntu 24.04, install its development package:
 
 ```sh
@@ -105,7 +117,7 @@ El primer hito será un **Music Analyzer** capaz de importar audio y ayudar a es
 
 **v0.2.0 — Application Skeleton (en desarrollo)**
 
-El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana ya permite abrir archivos WAV y mostrar su forma de onda y metadatos básicos.
+El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana ya permite abrir archivos WAV y mostrar su forma de onda y metadatos básicos. Se está incorporando un backend opcional con libsndfile para otros formatos.
 
 ### Orientación tecnológica
 
@@ -135,6 +147,20 @@ cmake --build build
 En Windows, ejecuta el archivo generado dentro de la carpeta de compilación (por ejemplo, `build\Debug\rms.exe` con un generador multiconfiguración).
 
 La aplicación de escritorio permite seleccionar **File → Open Audio…** para cargar un archivo WAV PCM y visualizar su forma de onda.
+
+Para habilitar formatos adicionales en Linux Mint 22.x / Ubuntu 24.04:
+
+```sh
+sudo apt install libsndfile1-dev pkg-config
+cmake -S . -B build-audio \
+  -DRMS_BUILD_TESTS=ON \
+  -DRMS_BUILD_DESKTOP=ON \
+  -DRMS_ENABLE_SNDFILE=ON
+cmake --build build-audio -j$(nproc)
+ctest --test-dir build-audio --output-on-failure
+```
+
+El soporte efectivo de MP3, FLAC y Ogg depende de los códecs incluidos en la versión instalada de libsndfile. WAV continúa utilizando el lector PCM nativo de RMS.
 
 La reproducción real es opcional y utiliza PortAudio. En Linux Mint 22.x / Ubuntu 24.04, instala sus cabeceras de desarrollo:
 
