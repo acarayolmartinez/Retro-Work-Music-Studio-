@@ -30,12 +30,13 @@ int main() {
 
     const std::vector<std::string> extensions =
         AudioImportFormatInfo::supported_extensions();
-    assert(extensions.size() == 5);
+    assert(extensions.size() == 6);
     assert(extensions[0] == ".wav");
     assert(extensions[1] == ".wave");
     assert(extensions[2] == ".mp3");
     assert(extensions[3] == ".flac");
     assert(extensions[4] == ".ogg");
+    assert(extensions[5] == ".oga");
 
     std::cout << "AudioImportFormat tests passed.\n";
     return 0;
