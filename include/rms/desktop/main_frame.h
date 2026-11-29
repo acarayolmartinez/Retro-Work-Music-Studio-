@@ -32,6 +32,7 @@ private:
     void on_about(wxCommandEvent& event);
     void refresh_project_view();
     void refresh_transport_status();
+    void refresh_playhead();
 
     audio::AudioProjectManager project_manager_;
     audio::AudioImportManager import_manager_;
