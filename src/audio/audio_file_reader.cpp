@@ -1,5 +1,6 @@
 #include "rms/audio/audio_file_reader.h"
 #include "rms/audio/audio_import_format.h"
+#include "rms/audio/audio_import_format.h"
 
 #include <cmath>
 #include <cstdint>
@@ -8,6 +9,10 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+
+#ifdef RMS_ENABLE_SNDFILE
+#include <sndfile.h>
+#endif
 
 #ifdef RMS_ENABLE_SNDFILE
 #include <sndfile.h>
@@ -174,6 +179,64 @@ AudioBuffer AudioFileReader::read_wav(const std::string& path) {
     }
 
     return AudioBuffer(sample_rate, channels, samples);
+}
+
+
+AudioBuffer AudioFileReader::read_audio(const std::string& path) {
+    const std::string extension =
+        AudioImportFormatInfo::extension_from_path(path);
+    if (extension == ".wav" || extension == ".wave") {
+        return read_wav(path);
+    }
+
+#ifdef RMS_ENABLE_SNDFILE
+    SF_INFO info;
+    info.format = 0;
+    info.frames = 0;
+    info.samplerate = 0;
+    info.channels = 0;
+    SNDFILE* input = sf_open(path.c_str(), SFM_READ, &info);
+    if (input == 0) {
+        const char* detail = sf_strerror(0);
+        throw std::runtime_error(
+            std::string("Unable to decode audio file: ") +
+            (detail != 0 ? detail : "unknown libsndfile error"));
+    }
+
+    if (info.frames <= 0 || info.samplerate <= 0 || info.channels <= 0 ||
+        info.channels > static_cast<int>(
+            std::numeric_limits<std::uint16_t>::max()) ||
+        info.samplerate > static_cast<int>(
+            std::numeric_limits<std::uint32_t>::max())) {
+        sf_close(input);
+        throw std::runtime_error(
+            "Invalid audio file: unsupported stream metadata.");
+    }
+
+    const std::uint64_t total_samples =
+        static_cast<std::uint64_t>(info.frames) *
+        static_cast<std::uint64_t>(info.channels);
+    if (total_samples > static_cast<std::uint64_t>(
+            std::numeric_limits<std::size_t>::max())) {
+        sf_close(input);
+        throw std::runtime_error("Audio file is too large to decode.");
+    }
+
+    std::vector<float> samples(static_cast<std::size_t>(total_samples));
+    const sf_count_t frames_read =
+        sf_readf_float(input, &samples[0], info.frames);
+    const int close_result = sf_close(input);
+    if (frames_read != info.frames || close_result != 0) {
+        throw std::runtime_error(
+            "Audio decoding failed or returned incomplete data.");
+    }
+
+    return AudioBuffer(static_cast<std::uint32_t>(info.samplerate),
+                       static_cast<std::uint16_t>(info.channels), samples);
+#else
+    throw std::runtime_error(
+        "This audio format requires RMS_ENABLE_SNDFILE=ON and libsndfile.");
+#endif
 }
 
 } // namespace audio
