@@ -18,7 +18,13 @@ std::string file_name(const std::string& path) {
 }
 
 std::string format_name(AudioImportFormat format) {
-    return format == AudioImportFormat::Wav ? "WAV" : "Unknown";
+    switch (format) {
+    case AudioImportFormat::Wav: return "WAV";
+    case AudioImportFormat::Mp3: return "MP3";
+    case AudioImportFormat::Flac: return "FLAC";
+    case AudioImportFormat::Ogg: return "Ogg";
+    default: return "Unknown";
+    }
 }
 
 void set_error(std::string* error, const std::string& message) {
@@ -503,10 +509,10 @@ AudioImportReport AudioImportManager::import_file_with_report(
 
     try {
         std::unique_ptr<AudioBuffer> buffer;
-        if (format == AudioImportFormat::Wav) {
-            buffer.reset(new AudioBuffer(AudioFileReader::read_wav(path)));
+        if (format != AudioImportFormat::Unknown) {
+            buffer.reset(new AudioBuffer(AudioFileReader::read_audio(path)));
         } else {
-            report.error_message = "The detected audio format is not implemented.";
+            report.error_message = "The detected audio format is not supported.";
             record_import(report);
             return report;
         }
