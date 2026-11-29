@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(RMS_BUILD_TESTS "Build RMS unit tests" OFF)
 option(RMS_ENABLE_PORTAUDIO "Enable real audio output through PortAudio" OFF)
+option(RMS_ENABLE_SNDFILE "Enable additional audio formats through libsndfile" OFF)
 
 option(RMS_BUILD_DESKTOP "Build the wxWidgets desktop application" OFF)
 
@@ -56,6 +57,13 @@ target_include_directories(rms_core
 )
 
 target_compile_features(rms_core PUBLIC cxx_std_11)
+
+if(RMS_ENABLE_SNDFILE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
+    target_compile_definitions(rms_core PUBLIC RMS_ENABLE_SNDFILE)
+    target_link_libraries(rms_core PUBLIC PkgConfig::SNDFILE)
+endif()
 
 if(RMS_ENABLE_PORTAUDIO)
     find_package(PkgConfig REQUIRED)
