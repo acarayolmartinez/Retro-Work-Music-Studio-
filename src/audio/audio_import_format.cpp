@@ -28,9 +28,10 @@ AudioImportFormat AudioImportFormatInfo::detect(const std::string& path) {
     }
 
     const std::string ext = lowercase(path.substr(dot));
-    if (ext == ".wav" || ext == ".wave") {
-        return AudioImportFormat::Wav;
-    }
+    if (ext == ".wav" || ext == ".wave") return AudioImportFormat::Wav;
+    if (ext == ".mp3") return AudioImportFormat::Mp3;
+    if (ext == ".flac") return AudioImportFormat::Flac;
+    if (ext == ".ogg" || ext == ".oga") return AudioImportFormat::Ogg;
     return AudioImportFormat::Unknown;
 }
 
@@ -50,16 +51,23 @@ bool AudioImportFormatInfo::is_supported(const std::string& path) {
 }
 
 std::string AudioImportFormatInfo::extension(AudioImportFormat format) {
-    if (format == AudioImportFormat::Wav) {
-        return ".wav";
+    switch (format) {
+    case AudioImportFormat::Wav: return ".wav";
+    case AudioImportFormat::Mp3: return ".mp3";
+    case AudioImportFormat::Flac: return ".flac";
+    case AudioImportFormat::Ogg: return ".ogg";
+    default: return std::string();
     }
-    return std::string();
 }
 
 std::vector<std::string> AudioImportFormatInfo::supported_extensions() {
     std::vector<std::string> extensions;
     extensions.push_back(".wav");
     extensions.push_back(".wave");
+    extensions.push_back(".mp3");
+    extensions.push_back(".flac");
+    extensions.push_back(".ogg");
+    extensions.push_back(".oga");
     return extensions;
 }
 
