@@ -98,7 +98,7 @@ private:
                 static_cast<int>(point.maximum * amplitude);
             const int bottom = center -
                 static_cast<int>(point.minimum * amplitude);
-                dc.DrawLine(x, top, x, bottom);
+            dc.DrawLine(x, top, x, bottom);
         }
 
         if (playhead_fraction_ >= 0.0) {
@@ -251,6 +251,7 @@ void MainFrame::on_stop(wxCommandEvent&) {
 void MainFrame::on_playback_timer(wxTimerEvent&) {
     if (playback_controller_.state() != audio::PlaybackState::Playing) {
         playback_timer_.Stop();
+        refresh_playhead();
         refresh_transport_status();
         SetStatusText("Playback finished");
         return;
