@@ -205,9 +205,7 @@ AudioBuffer AudioFileReader::read_audio(const std::string& path) {
 
     if (info.frames <= 0 || info.samplerate <= 0 || info.channels <= 0 ||
         info.channels > static_cast<int>(
-            std::numeric_limits<std::uint16_t>::max()) ||
-        info.samplerate > static_cast<int>(
-            std::numeric_limits<std::uint32_t>::max())) {
+            std::numeric_limits<std::uint16_t>::max())) {
         sf_close(input);
         throw std::runtime_error(
             "Invalid audio file: unsupported stream metadata.");
