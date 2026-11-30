@@ -1,12 +1,17 @@
 #include "rms/audio/audio_file_reader.h"
 
 #include <cstdio>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#ifdef RMS_ENABLE_SNDFILE
+#include <sndfile.h>
+#endif
 
 namespace {
 
@@ -126,6 +131,61 @@ void test_rejects(const std::string& path) {
     if (!rejected) throw std::runtime_error("Non-PCM WAV was not rejected.");
 }
 
+
+#ifdef RMS_ENABLE_SNDFILE
+void test_sndfile_format(const std::string& path, int format,
+                         bool expect_lossless) {
+    SF_INFO info;
+    info.frames = 0;
+    info.samplerate = 44100;
+    info.channels = 1;
+    info.format = format;
+
+    if (sf_format_check(&info) == 0) {
+        std::cout << "Skipping unsupported libsndfile test format: "
+                  << path << '\\n';
+        return;
+    }
+
+    SNDFILE* output = sf_open(path.c_str(), SFM_WRITE, &info);
+    if (output == 0) {
+        throw std::runtime_error(std::string("Unable to create fixture: ") +
+                                 sf_strerror(0));
+    }
+
+    const float source[] = {-0.75f, 0.0f, 0.5f, 0.25f};
+    const sf_count_t written = sf_writef_float(output, source, 4);
+    const int close_result = sf_close(output);
+    if (written != 4 || close_result != 0) {
+        std::remove(path.c_str());
+        throw std::runtime_error("Unable to write libsndfile fixture.");
+    }
+
+    try {
+        const rms::audio::AudioBuffer decoded =
+            rms::audio::AudioFileReader::read_audio(path);
+        if (decoded.sample_rate() != 44100 ||
+            decoded.channel_count() != 1 || decoded.frame_count() != 4) {
+            throw std::runtime_error("libsndfile decoded incorrect stream metadata.");
+        }
+        for (std::size_t i = 0; i < decoded.samples().size(); ++i) {
+            if (!std::isfinite(decoded.samples()[i])) {
+                throw std::runtime_error("libsndfile returned a non-finite sample.");
+            }
+        }
+        if (expect_lossless &&
+            (!near(decoded.samples()[0], source[0]) ||
+             !near(decoded.samples()[2], source[2]))) {
+            throw std::runtime_error("Lossless libsndfile decoding changed PCM samples.");
+        }
+    } catch (...) {
+        std::remove(path.c_str());
+        throw;
+    }
+    std::remove(path.c_str());
+}
+#endif
+
 } // namespace
 
 int main() {
@@ -144,6 +204,12 @@ int main() {
         }
         test_rejects("rms_test_non_pcm.wav");
         test_rejects_non_wav_header("rms_test_invalid_header.wav");
+#ifdef RMS_ENABLE_SNDFILE
+        test_sndfile_format("rms_test_reader.flac",
+                            SF_FORMAT_FLAC | SF_FORMAT_PCM_16, true);
+        test_sndfile_format("rms_test_reader.ogg",
+                            SF_FORMAT_OGG | SF_FORMAT_VORBIS, false);
+#endif
         std::cout << "All AudioFileReader tests passed.\n";
         return 0;
     } catch (const std::exception& error) {
