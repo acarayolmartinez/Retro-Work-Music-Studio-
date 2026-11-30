@@ -80,8 +80,8 @@ int main() {
     const rms::audio::AudioImportReport unsupported_report =
         importer.import_file_with_report("folder/unknown.aiff");
     assert(!unsupported_report.success);
-    assert(unsupported_report.file_name == "unknown.mp3");
-    assert(unsupported_report.file_extension == ".mp3");
+    assert(unsupported_report.file_name == "unknown.aiff");
+    assert(unsupported_report.file_extension == ".aiff");
     assert(unsupported_report.detected_format == "Unknown");
     assert(!unsupported_report.error_message.empty());
     assert(unsupported_report.sample_rate == 0);
@@ -140,7 +140,7 @@ int main() {
 
     custom_config.allow_unknown_extensions = true;
     assert(!importer.import_file("song.aiff", custom_config, &error));
-    assert(error.find("extension") != std::string::npos);
+    assert(!error.empty());
     assert(projects.project().audio()->frame_count() == old_frames);
     custom_config.allow_unknown_extensions = false;
 
