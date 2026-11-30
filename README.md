@@ -66,7 +66,7 @@ cmake --build build-desktop -j$(nproc)
 ./build-desktop/rms_desktop
 ```
 
-The default build keeps `RMS_BUILD_DESKTOP=OFF`, so the core application and tests do not require wxWidgets. In the desktop app, choose **File → Open Audio…** to load a PCM WAV file and view its waveform.
+The default build keeps `RMS_BUILD_DESKTOP=OFF`, so the core application and tests do not require wxWidgets. In the desktop app, choose **File → Open Audio…** to load a PCM WAV file and view its waveform. When `RMS_ENABLE_SNDFILE=ON`, the file picker also offers MP3, FLAC and Ogg; actual decoding depends on the codecs available in the installed libsndfile build.
 
 Additional formats can be enabled with libsndfile. On Linux Mint 22.x / Ubuntu 24.04:
 
@@ -117,7 +117,7 @@ El primer hito será un **Music Analyzer** capaz de importar audio y ayudar a es
 
 **v0.2.0 — Application Skeleton (en desarrollo)**
 
-El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana ya permite abrir archivos WAV y mostrar su forma de onda y metadatos básicos. Se está incorporando un backend opcional con libsndfile para otros formatos.
+El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana permite abrir archivos WAV y mostrar su forma de onda y metadatos básicos. Con `RMS_ENABLE_SNDFILE=ON`, también ofrece MP3, FLAC y Ogg; la decodificación efectiva depende de los códecs disponibles en libsndfile.
 
 ### Orientación tecnológica
 
