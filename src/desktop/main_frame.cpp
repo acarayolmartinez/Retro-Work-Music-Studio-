@@ -16,6 +16,8 @@
 #include <wx/stattext.h>
 #include <wx/statusbr.h>
 
+#include <exception>
+
 #include <vector>
 
 namespace rms {
@@ -24,6 +26,7 @@ namespace {
 
 const int ID_MENU_OPEN_AUDIO = wxID_HIGHEST + 1;
 const int ID_TIMER_PLAYBACK = wxID_HIGHEST + 2;
+const int ID_BUTTON_ANALYZE = wxID_HIGHEST + 3;
 const int ID_MENU_EXIT = wxID_EXIT;
 const int ID_MENU_ABOUT = wxID_ABOUT;
 
@@ -132,6 +135,8 @@ MainFrame::MainFrame()
       project_status_(0),
       play_button_(0),
       stop_button_(0),
+      analyze_button_(0),
+      analysis_status_(0),
       current_audio_name_() {
     wxMenu* file_menu = new wxMenu();
     file_menu->Append(ID_MENU_OPEN_AUDIO, "&Open Audio...\\tCtrl+O");
@@ -169,12 +174,20 @@ MainFrame::MainFrame()
     stop_button_->Bind(wxEVT_BUTTON, &MainFrame::on_stop, this);
 
     transport_sizer->Add(play_button_, 0, wxRIGHT, 8);
-    transport_sizer->Add(stop_button_, 0);
+    transport_sizer->Add(stop_button_, 0, wxRIGHT, 8);
+    analyze_button_ = new wxButton(root, ID_BUTTON_ANALYZE, "Analyze");
+    analyze_button_->Enable(false);
+    analyze_button_->Bind(wxEVT_BUTTON, &MainFrame::on_analyze, this);
+    transport_sizer->Add(analyze_button_, 0);
     transport_sizer->AddStretchSpacer(1);
     project_status_ = new wxStaticText(root, wxID_ANY, "No project loaded");
     transport_sizer->Add(project_status_, 0, wxALIGN_CENTER_VERTICAL);
 
     root_sizer->Add(transport_sizer, 0, wxEXPAND | wxALL, 12);
+
+    analysis_status_ = new wxStaticText(
+        root, wxID_ANY, "Analysis: load audio and select Analyze.");
+    root_sizer->Add(analysis_status_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
     root->SetSizer(root_sizer);
 
     CreateStatusBar(1);
@@ -244,6 +257,48 @@ void MainFrame::on_play(wxCommandEvent&) {
     refresh_transport_status();
 }
 
+void MainFrame::on_analyze(wxCommandEvent&) {
+    const audio::AudioBuffer* buffer = project_manager_.project().audio();
+    if (buffer == 0) {
+        SetStatusText("Load an audio file before analysis");
+        return;
+    }
+
+    analyze_button_->Enable(false);
+    analysis_status_->SetLabel("Analysis: processing audio...");
+    SetStatusText("Analyzing audio...");
+    wxYieldIfNeeded();
+
+    try {
+        project_manager_.project().analyze();
+        const audio::AudioAnalysisResult& result =
+            project_manager_.project().analysis();
+        const wxString bpm = result.tempo.bpm > 0.0
+            ? wxString::Format("%.1f BPM", result.tempo.bpm)
+            : wxString("BPM unavailable");
+        const wxString key = result.key.key.empty()
+            ? wxString("Key unavailable")
+            : wxString::FromUTF8(result.key.key.c_str());
+        const wxString summary = wxString::Format(
+            "Analysis: %s  |  Key: %s  |  Melody notes: %lu  |  Transients: %lu\n"
+            "Peak: %.3f  |  RMS: %.3f  |  Tempo confidence: %.2f  |  Key confidence: %.2f",
+            bpm, key,
+            static_cast<unsigned long>(result.melody.size()),
+            static_cast<unsigned long>(result.transients.size()),
+            static_cast<double>(result.metrics.peak_amplitude),
+            static_cast<double>(result.metrics.rms_amplitude),
+            result.tempo.confidence, result.key.confidence);
+        analysis_status_->SetLabel(summary);
+        Layout();
+        SetStatusText("Audio analysis completed");
+    } catch (const std::exception& error) {
+        analysis_status_->SetLabel("Analysis failed.");
+        SetStatusText(wxString::FromUTF8(error.what()));
+    }
+
+    analyze_button_->Enable(true);
+}
+
 void MainFrame::on_stop(wxCommandEvent&) {
     playback_timer_.Stop();
     playback_controller_.stop();
@@ -280,6 +335,8 @@ void MainFrame::refresh_project_view() {
         project_status_->SetLabel("No project loaded");
         play_button_->Enable(false);
         stop_button_->Enable(false);
+        analyze_button_->Enable(false);
+        analysis_status_->SetLabel("Analysis: no audio loaded.");
         return;
     }
 
@@ -292,6 +349,8 @@ void MainFrame::refresh_project_view() {
     const bool output_ready = playback_controller_.has_output();
     play_button_->Enable(true);
     stop_button_->Enable(output_ready);
+    analyze_button_->Enable(true);
+    analysis_status_->SetLabel("Analysis: not run for this audio.");
 
     const double duration =
         static_cast<double>(buffer->frame_count()) /
@@ -316,6 +375,7 @@ void MainFrame::refresh_project_view() {
 void MainFrame::refresh_transport_status() {
     play_button_->Enable(playback_controller_.has_audio());
     stop_button_->Enable(playback_controller_.has_output());
+    analyze_button_->Enable(playback_controller_.has_audio());
 }
 
 void MainFrame::refresh_playhead() {
