@@ -78,7 +78,7 @@ int main() {
     assert(success_report.duration_seconds > 0.0);
 
     const rms::audio::AudioImportReport unsupported_report =
-        importer.import_file_with_report("folder/unknown.mp3");
+        importer.import_file_with_report("folder/unknown.aiff");
     assert(!unsupported_report.success);
     assert(unsupported_report.file_name == "unknown.mp3");
     assert(unsupported_report.file_extension == ".mp3");
@@ -118,7 +118,7 @@ int main() {
     // Unknown extensions remain disabled by default.
     const std::size_t old_frames = projects.project().audio()->frame_count();
     const std::size_t history_before_failure = importer.history().size();
-    assert(!importer.import_file("song.mp3", &error));
+    assert(!importer.import_file("song.aiff", &error));
     assert(importer.history().size() == history_before_failure + 1);
     assert(!importer.history().latest()->success);
     assert(error.find("extension") != std::string::npos);
@@ -139,8 +139,8 @@ int main() {
     custom_config.allow_wave = true;
 
     custom_config.allow_unknown_extensions = true;
-    assert(!importer.import_file("song.mp3", custom_config, &error));
-    assert(error.find("not implemented") != std::string::npos);
+    assert(!importer.import_file("song.aiff", custom_config, &error));
+    assert(error.find("extension") != std::string::npos);
     assert(projects.project().audio()->frame_count() == old_frames);
     custom_config.allow_unknown_extensions = false;
 
@@ -163,7 +163,7 @@ int main() {
     assert(error.empty());
 
     const std::size_t before_persisted_attempt = importer.history().size();
-    assert(!importer.import_file("persisted-unsupported.mp3", &error));
+    assert(!importer.import_file("persisted-unsupported.aiff", &error));
     assert(importer.history().size() == before_persisted_attempt + 1);
     assert(importer.history_store_error().empty());
 
@@ -174,7 +174,7 @@ int main() {
     assert(restored_importer.history().size() == importer.history().size());
     assert(restored_importer.history().latest() != 0);
     assert(restored_importer.history().latest()->file_name ==
-           "persisted-unsupported.mp3");
+           "persisted-unsupported.aiff");
 
     // A persistence error is exposed separately and does not undo an import.
     assert(importer.configure_history_store(".", false, &error));
@@ -195,7 +195,7 @@ int main() {
     assert(cleared_importer.history().empty());
 
     // Failed persistence restores the in-memory entries.
-    importer.import_file_with_report("clear-rollback.mp3");
+    importer.import_file_with_report("clear-rollback.aiff");
     const std::size_t before_failed_clear = importer.history().size();
     assert(importer.configure_history_store(".", false, &error));
     assert(!importer.clear_history(&error));
@@ -231,7 +231,7 @@ int main() {
     mixed_paths.push_back(batch_wav_one);
     std::remove("rms_batch_missing.wav");
     mixed_paths.push_back("rms_batch_missing.wav");
-    mixed_paths.push_back("rms_batch_unknown.mp3");
+    mixed_paths.push_back("rms_batch_unknown.aiff");
     const rms::audio::AudioImportBatchReport mixed_batch =
         importer.import_files(mixed_paths);
     assert(mixed_batch.total_count() == 3);
@@ -327,7 +327,7 @@ int main() {
     preflight_paths.push_back(batch_wav_one);
     preflight_paths.push_back(batch_wav_one);
     preflight_paths.push_back("rms_preflight_missing.wav");
-    preflight_paths.push_back("rms_preflight_unknown.mp3");
+    preflight_paths.push_back("rms_preflight_unknown.aiff");
     preflight_paths.push_back("");
     const std::size_t preflight_history_before = importer.history().size();
     const rms::audio::AudioImportPreflightReport preflight =
