@@ -178,7 +178,7 @@ MainFrame::MainFrame()
     root->SetSizer(root_sizer);
 
     CreateStatusBar(1);
-    SetStatusText("Ready - open a WAV file to begin");
+    SetStatusText("Ready - open an audio file to begin");
     Centre();
 }
 
