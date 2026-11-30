@@ -15,7 +15,7 @@ The first milestone is a **Music Analyzer** that can import audio and help estim
 
 **v0.2.0 — Application Skeleton (in progress)**
 
-The repository contains a C++11 audio-analysis core, WAV import, waveform data and viewport models, project management, and an optional wxWidgets desktop application. The desktop window can now open WAV files and display their waveform and basic audio metadata.
+The repository contains a C++11 audio-analysis core, WAV import, waveform data and viewport models, project management, and an optional wxWidgets desktop application. The desktop window can open supported audio files, display their waveform and basic metadata, and run the analysis pipeline from an Analyze control to show estimated BPM, key, melody-note count, transients, peak/RMS levels and confidence values.
 
 ### Technology direction
 
@@ -66,7 +66,7 @@ cmake --build build-desktop -j$(nproc)
 ./build-desktop/rms_desktop
 ```
 
-The default build keeps `RMS_BUILD_DESKTOP=OFF`, so the core application and tests do not require wxWidgets. In the desktop app, choose **File → Open Audio…** to load a PCM WAV file and view its waveform. When `RMS_ENABLE_SNDFILE=ON`, the file picker also offers MP3, FLAC and Ogg; actual decoding depends on the codecs available in the installed libsndfile build.
+The default build keeps `RMS_BUILD_DESKTOP=OFF`, so the core application and tests do not require wxWidgets. In the desktop app, choose **File → Open Audio…** to load an audio file and view its waveform. Select **Analyze** to run the current analysis pipeline and display its summary. When `RMS_ENABLE_SNDFILE=ON`, the file picker also offers MP3, FLAC and Ogg; actual decoding depends on the codecs available in the installed libsndfile build.
 
 Additional formats can be enabled with libsndfile. On Linux Mint 22.x / Ubuntu 24.04:
 
@@ -117,7 +117,7 @@ El primer hito será un **Music Analyzer** capaz de importar audio y ayudar a es
 
 **v0.2.0 — Application Skeleton (en desarrollo)**
 
-El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana permite abrir archivos WAV y mostrar su forma de onda y metadatos básicos. Con `RMS_ENABLE_SNDFILE=ON`, también ofrece MP3, FLAC y Ogg; la decodificación efectiva depende de los códecs disponibles en libsndfile.
+El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana permite abrir archivos de audio compatibles, mostrar su forma de onda y metadatos básicos, y ejecutar el análisis desde el botón Analyze para presentar BPM estimado, tonalidad, número de notas melódicas, transitorios, niveles peak/RMS y valores de confianza. Con `RMS_ENABLE_SNDFILE=ON`, también ofrece MP3, FLAC y Ogg; la decodificación efectiva depende de los códecs disponibles en libsndfile.
 
 ### Orientación tecnológica
 
@@ -146,7 +146,7 @@ cmake --build build
 
 En Windows, ejecuta el archivo generado dentro de la carpeta de compilación (por ejemplo, `build\Debug\rms.exe` con un generador multiconfiguración).
 
-La aplicación de escritorio permite seleccionar **File → Open Audio…** para cargar un archivo WAV PCM y visualizar su forma de onda.
+La aplicación de escritorio permite seleccionar **File → Open Audio…** para cargar un archivo de audio y visualizar su forma de onda. Pulsa **Analyze** para ejecutar el análisis y mostrar el resumen musical.
 
 Para habilitar formatos adicionales en Linux Mint 22.x / Ubuntu 24.04:
 
