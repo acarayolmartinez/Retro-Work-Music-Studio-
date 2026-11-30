@@ -279,15 +279,16 @@ void MainFrame::on_analyze(wxCommandEvent&) {
         const wxString key = result.key.key.empty()
             ? wxString("Key unavailable")
             : wxString::FromUTF8(result.key.key.c_str());
-        const wxString summary = wxString::Format(
-            "Analysis: %s  |  Key: %s  |  Melody notes: %lu  |  Transients: %lu\n"
-            "Peak: %.3f  |  RMS: %.3f  |  Tempo confidence: %.2f  |  Key confidence: %.2f",
-            bpm, key,
-            static_cast<unsigned long>(result.melody.size()),
-            static_cast<unsigned long>(result.transients.size()),
-            static_cast<double>(result.metrics.peak_amplitude),
-            static_cast<double>(result.metrics.rms_amplitude),
-            result.tempo.confidence, result.key.confidence);
+        const wxString summary =
+            "Analysis: " + bpm + "  |  Key: " + key +
+            wxString::Format(
+                "  |  Melody notes: %lu  |  Transients: %lu\n"
+                "Peak: %.3f  |  RMS: %.3f  |  Tempo confidence: %.2f  |  Key confidence: %.2f",
+                static_cast<unsigned long>(result.melody.size()),
+                static_cast<unsigned long>(result.transients.size()),
+                static_cast<double>(result.metrics.peak_amplitude),
+                static_cast<double>(result.metrics.rms_amplitude),
+                result.tempo.confidence, result.key.confidence);
         analysis_status_->SetLabel(summary);
         Layout();
         SetStatusText("Audio analysis completed");
