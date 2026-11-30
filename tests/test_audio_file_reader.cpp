@@ -143,7 +143,7 @@ void test_sndfile_format(const std::string& path, int format,
 
     if (sf_format_check(&info) == 0) {
         std::cout << "Skipping unsupported libsndfile test format: "
-                  << path << '\\n';
+                  << path << '\n';
         return;
     }
 
