@@ -68,6 +68,7 @@ struct AudioOutput::Impl {
         self->position.store(current + copied);
         if (copied < static_cast<std::size_t>(frame_count)) {
             self->running.store(false);
+            return paComplete;
         }
         return paContinue;
     }
@@ -193,12 +194,42 @@ bool AudioOutput::start() {
         impl_->error = "Audio output is not open.";
         return false;
     }
+    // A stream that has just completed may still be transitioning to the
+    // stopped state when the user presses Play again. Abort that completed
+    // run explicitly before restarting it from frame zero.
     if (impl_->position.load() >= impl_->frames) {
+        impl_->running.store(false);
+        const PaError active = Pa_IsStreamActive(impl_->stream);
+        if (active == 1) {
+            const PaError abort_result = Pa_AbortStream(impl_->stream);
+            if (abort_result != paNoError &&
+                abort_result != paStreamIsStopped) {
+                impl_->error = Pa_GetErrorText(abort_result);
+                return false;
+            }
+        } else if (active < 0 && active != paStreamIsStopped) {
+            impl_->error = Pa_GetErrorText(active);
+            return false;
+        }
         impl_->position.store(0);
     }
+
     impl_->running.store(true);
-    const PaError result = Pa_StartStream(impl_->stream);
-    if (result != paNoError && result != paStreamIsNotStopped) {
+    PaError result = Pa_StartStream(impl_->stream);
+    if (result == paStreamIsNotStopped) {
+        // Recover from a PortAudio stream that has not finished its previous
+        // run yet. Do not report success unless a fresh start succeeds.
+        impl_->running.store(false);
+        const PaError abort_result = Pa_AbortStream(impl_->stream);
+        if (abort_result != paNoError &&
+            abort_result != paStreamIsStopped) {
+            impl_->error = Pa_GetErrorText(abort_result);
+            return false;
+        }
+        impl_->running.store(true);
+        result = Pa_StartStream(impl_->stream);
+    }
+    if (result != paNoError) {
         impl_->running.store(false);
         impl_->error = Pa_GetErrorText(result);
         return false;
