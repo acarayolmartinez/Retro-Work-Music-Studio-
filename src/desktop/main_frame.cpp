@@ -16,6 +16,7 @@
 #include <wx/stattext.h>
 #include <wx/statusbr.h>
 
+#include <algorithm>
 #include <exception>
 
 #include <vector>
@@ -31,6 +32,141 @@ const int ID_MENU_EXIT = wxID_EXIT;
 const int ID_MENU_ABOUT = wxID_ABOUT;
 
 } // namespace
+
+class TimelineView : public wxPanel {
+public:
+    explicit TimelineView(wxWindow* parent)
+        : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxSize(-1, 220),
+                  wxBORDER_SIMPLE),
+          notes_(),
+          sample_rate_(0),
+          total_frames_(0) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        Bind(wxEVT_PAINT, &TimelineView::on_paint, this);
+    }
+
+    void set_notes(const std::vector<audio::MelodyNote>& notes,
+                   unsigned int sample_rate,
+                   std::size_t total_frames) {
+        notes_ = notes;
+        sample_rate_ = sample_rate;
+        total_frames_ = total_frames;
+        Refresh();
+    }
+
+private:
+    static wxString note_name(int midi_note) {
+        static const char* names[] = {
+            "C", "C#", "D", "D#", "E", "F",
+            "F#", "G", "G#", "A", "A#", "B"
+        };
+        const int pitch_class = ((midi_note % 12) + 12) % 12;
+        const int octave = midi_note / 12 - 1;
+        return wxString::Format("%s%d", names[pitch_class], octave);
+    }
+
+    void on_paint(wxPaintEvent&) {
+        wxAutoBufferedPaintDC dc(this);
+        const wxSize size = GetClientSize();
+        const int width = size.GetWidth();
+        const int height = size.GetHeight();
+        const int left = 58;
+        const int right = 12;
+        const int top = 28;
+        const int bottom = 24;
+        const int plot_width = width - left - right;
+        const int plot_height = height - top - bottom;
+
+        dc.SetBackground(wxBrush(wxColour(20, 25, 32)));
+        dc.Clear();
+        dc.SetTextForeground(wxColour(190, 200, 214));
+        dc.DrawText("Melody timeline", 12, 7);
+
+        if (notes_.empty() || sample_rate_ == 0 || total_frames_ == 0 ||
+            plot_width <= 0 || plot_height <= 0) {
+            dc.DrawText("Run Analyze to display detected notes.",
+                        left + 8, top + 12);
+            return;
+        }
+
+        int minimum_note = 127;
+        int maximum_note = 0;
+        for (std::size_t i = 0; i < notes_.size(); ++i) {
+            if (notes_[i].midi_note < 0 || notes_[i].midi_note > 127)
+                continue;
+            minimum_note = std::min(minimum_note, notes_[i].midi_note);
+            maximum_note = std::max(maximum_note, notes_[i].midi_note);
+        }
+        if (minimum_note > maximum_note) {
+            dc.DrawText("No pitched notes were detected.", left + 8, top + 12);
+            return;
+        }
+        if (minimum_note == maximum_note) {
+            minimum_note = std::max(0, minimum_note - 2);
+            maximum_note = std::min(127, maximum_note + 2);
+        } else {
+            minimum_note = std::max(0, minimum_note - 1);
+            maximum_note = std::min(127, maximum_note + 1);
+        }
+
+        const int note_range = maximum_note - minimum_note + 1;
+        dc.SetFont(GetFont());
+        for (int midi = minimum_note; midi <= maximum_note; ++midi) {
+            const int y = top + (maximum_note - midi) * plot_height /
+                note_range;
+            const bool octave = (midi % 12) == 0;
+            dc.SetPen(wxPen(octave ? wxColour(65, 77, 94)
+                                   : wxColour(39, 47, 59), 1));
+            dc.DrawLine(left, y, left + plot_width, y);
+            if (octave || note_range <= 12)
+                dc.DrawText(note_name(midi), 8, y - 7);
+        }
+
+        const double duration_seconds =
+            static_cast<double>(total_frames_) /
+            static_cast<double>(sample_rate_);
+        const int seconds = static_cast<int>(duration_seconds) + 1;
+        for (int second = 0; second <= seconds; ++second) {
+            const int x = left + static_cast<int>(
+                static_cast<double>(second) / duration_seconds * plot_width);
+            if (x > left + plot_width)
+                break;
+            dc.SetPen(wxPen(wxColour(43, 52, 65), 1));
+            dc.DrawLine(x, top, x, top + plot_height);
+            dc.DrawText(wxString::Format("%ds", second), x + 2,
+                        top + plot_height + 3);
+        }
+
+        for (std::size_t i = 0; i < notes_.size(); ++i) {
+            const audio::MelodyNote& note = notes_[i];
+            if (note.midi_note < minimum_note ||
+                note.midi_note > maximum_note ||
+                note.duration_frames == 0)
+                continue;
+            const double start_fraction =
+                static_cast<double>(note.start_frame) /
+                static_cast<double>(total_frames_);
+            const double end_fraction =
+                static_cast<double>(note.start_frame + note.duration_frames) /
+                static_cast<double>(total_frames_);
+            const int x1 = left + static_cast<int>(
+                start_fraction * plot_width);
+            const int x2 = left + std::max(
+                3, static_cast<int>(end_fraction * plot_width) - x1);
+            const int row_height = std::max(3, plot_height / note_range);
+            const int y = top + (maximum_note - note.midi_note) *
+                plot_height / note_range;
+            dc.SetPen(wxPen(wxColour(105, 224, 185), 1));
+            dc.SetBrush(wxBrush(wxColour(55, 157, 132)));
+            dc.DrawRoundedRectangle(x1, y + 1, x2 - x1,
+                                    std::max(3, row_height - 2), 3);
+        }
+    }
+
+    std::vector<audio::MelodyNote> notes_;
+    unsigned int sample_rate_;
+    std::size_t total_frames_;
+};
 
 class WaveformView : public wxPanel {
 public:
@@ -132,6 +268,7 @@ MainFrame::MainFrame()
       playback_controller_(settings_manager_),
       playback_timer_(this, ID_TIMER_PLAYBACK),
       waveform_view_(0),
+      timeline_view_(0),
       project_status_(0),
       play_button_(0),
       stop_button_(0),
@@ -164,6 +301,9 @@ MainFrame::MainFrame()
 
     waveform_view_ = new WaveformView(root);
     root_sizer->Add(waveform_view_, 1, wxEXPAND | wxLEFT | wxRIGHT, 12);
+
+    timeline_view_ = new TimelineView(root);
+    root_sizer->Add(timeline_view_, 0, wxEXPAND | wxALL, 12);
 
     wxBoxSizer* transport_sizer = new wxBoxSizer(wxHORIZONTAL);
     play_button_ = new wxButton(root, wxID_ANY, "Play");
@@ -290,6 +430,13 @@ void MainFrame::on_analyze(wxCommandEvent&) {
                 static_cast<double>(result.metrics.rms_amplitude),
                 result.tempo.confidence, result.key.confidence);
         analysis_status_->SetLabel(summary);
+        const audio::AudioBuffer* analyzed_buffer =
+            project_manager_.project().audio();
+        if (analyzed_buffer != 0) {
+            timeline_view_->set_notes(
+                result.melody, analyzed_buffer->sample_rate(),
+                analyzed_buffer->frame_count());
+        }
         Layout();
         SetStatusText("Audio analysis completed");
     } catch (const std::exception& error) {
@@ -337,6 +484,7 @@ void MainFrame::refresh_project_view() {
         play_button_->Enable(false);
         stop_button_->Enable(false);
         analyze_button_->Enable(false);
+        timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
         analysis_status_->SetLabel("Analysis: no audio loaded.");
         return;
     }
@@ -351,6 +499,7 @@ void MainFrame::refresh_project_view() {
     play_button_->Enable(true);
     stop_button_->Enable(output_ready);
     analyze_button_->Enable(true);
+    timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
     analysis_status_->SetLabel("Analysis: not run for this audio.");
 
     const double duration =
