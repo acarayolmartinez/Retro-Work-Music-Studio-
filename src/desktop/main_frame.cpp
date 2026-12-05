@@ -151,8 +151,10 @@ private:
                 static_cast<double>(total_frames_);
             const int x1 = left + static_cast<int>(
                 start_fraction * plot_width);
-            const int x2 = left + std::max(
-                3, static_cast<int>(end_fraction * plot_width) - x1);
+            const int note_width = std::max(
+                3, static_cast<int>(
+                    (end_fraction - start_fraction) * plot_width));
+            const int x2 = x1 + note_width;
             const int row_height = std::max(3, plot_height / note_range);
             const int y = top + (maximum_note - note.midi_note) *
                 plot_height / note_range;
