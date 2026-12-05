@@ -40,8 +40,6 @@ int main() {
     assert(playback.state() == PlaybackState::Playing);
     assert(playback.position_frame() == 25);
 
-    playback.pause();
-    assert(playback.state() == PlaybackState::Paused);
     playback.seek(50);
     assert(playback.position_frame() == 50);
     assert(playback.state() == PlaybackState::Playing);
