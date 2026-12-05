@@ -360,6 +360,8 @@ MainFrame::MainFrame()
       project_status_(0),
       play_button_(0),
       stop_button_(0),
+      pause_button_(0),
+      position_slider_(0),
       analyze_button_(0),
       analysis_status_(0),
       current_audio_name_() {
@@ -395,7 +397,6 @@ MainFrame::MainFrame()
 
     wxBoxSizer* transport_sizer = new wxBoxSizer(wxHORIZONTAL);
     play_button_ = new wxButton(root, wxID_ANY, "Play");
-    stop_button_ = new wxButton(root, wxID_ANY, "Stop");
     pause_button_ = new wxButton(root, wxID_ANY, "Pause");
     stop_button_ = new wxButton(root, wxID_ANY, "Stop");
     play_button_->Enable(false);
