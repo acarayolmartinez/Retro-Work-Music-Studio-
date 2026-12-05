@@ -62,7 +62,8 @@ private:
         };
         const int pitch_class = ((midi_note % 12) + 12) % 12;
         const int octave = midi_note / 12 - 1;
-        return wxString::Format("%s%d", names[pitch_class], octave);
+        return wxString::FromUTF8(names[pitch_class]) +
+            wxString::Format("%d", octave);
     }
 
     void on_paint(wxPaintEvent&) {
