@@ -18,6 +18,7 @@ namespace rms {
 namespace desktop {
 
 class WaveformView;
+class TimelineView;
 
 class MainFrame : public wxFrame {
 public:
@@ -41,6 +42,7 @@ private:
     audio::AudioPlaybackController playback_controller_;
     wxTimer playback_timer_;
     WaveformView* waveform_view_;
+    TimelineView* timeline_view_;
     wxStaticText* project_status_;
     wxButton* play_button_;
     wxButton* stop_button_;
