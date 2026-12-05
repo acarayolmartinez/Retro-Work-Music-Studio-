@@ -15,7 +15,7 @@ The first milestone is a **Music Analyzer** that can import audio and help estim
 
 **v0.2.0 — Application Skeleton (in progress)**
 
-The repository contains a C++11 audio-analysis core, WAV import, waveform data and viewport models, project management, and an optional wxWidgets desktop application. The desktop window can open supported audio files, display their waveform and basic metadata, and run the analysis pipeline from an Analyze control to show estimated BPM, key, melody-note count, transients, peak/RMS levels and confidence values. Detected melody notes are also displayed on a pitch-versus-time timeline. Use the mouse wheel over the timeline to scroll horizontally and Ctrl+mouse wheel to zoom around its center.
+The repository contains a C++11 audio-analysis core, WAV import, waveform data and viewport models, project management, and an optional wxWidgets desktop application. The desktop window can open supported audio files, display their waveform and basic metadata, and run the analysis pipeline from an Analyze control to show estimated BPM, key, melody-note count, transients, peak/RMS levels and confidence values. Detected melody notes are also displayed on a pitch-versus-time timeline. Use the mouse wheel over the timeline to scroll horizontally and Ctrl+mouse wheel to zoom around its center. During playback, a vertical playhead is synchronized across the waveform and melody timeline and remains aligned with the current zoom and scroll position.
 
 ### Technology direction
 
@@ -117,7 +117,7 @@ El primer hito será un **Music Analyzer** capaz de importar audio y ayudar a es
 
 **v0.2.0 — Application Skeleton (en desarrollo)**
 
-El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana permite abrir archivos de audio compatibles, mostrar su forma de onda y metadatos básicos, y ejecutar el análisis desde el botón Analyze para presentar BPM estimado, tonalidad, número de notas melódicas, transitorios, niveles peak/RMS y valores de confianza. Las notas detectadas también se representan en una línea de tiempo de altura tonal frente al tiempo. Usa la rueda del ratón sobre la línea de tiempo para desplazarte horizontalmente y Ctrl + rueda para acercar o alejar. Con `RMS_ENABLE_SNDFILE=ON`, también ofrece MP3, FLAC y Ogg; la decodificación efectiva depende de los códecs disponibles en libsndfile.
+El repositorio contiene un núcleo de análisis de audio en C++11, importación WAV, modelos de forma de onda y viewport, gestión de proyectos y una aplicación de escritorio opcional con wxWidgets. La ventana permite abrir archivos de audio compatibles, mostrar su forma de onda y metadatos básicos, y ejecutar el análisis desde el botón Analyze para presentar BPM estimado, tonalidad, número de notas melódicas, transitorios, niveles peak/RMS y valores de confianza. Las notas detectadas también se representan en una línea de tiempo de altura tonal frente al tiempo. Usa la rueda del ratón sobre la línea de tiempo para desplazarte horizontalmente y Ctrl + rueda para acercar o alejar. Durante la reproducción, un indicador vertical sincronizado muestra la posición actual tanto en la forma de onda como en la línea de tiempo melódica, respetando el zoom y el desplazamiento. Con `RMS_ENABLE_SNDFILE=ON`, también ofrece MP3, FLAC y Ogg; la decodificación efectiva depende de los códecs disponibles en libsndfile.
 
 ### Orientación tecnológica
 
