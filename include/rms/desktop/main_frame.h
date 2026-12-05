@@ -13,6 +13,7 @@
 
 class wxButton;
 class wxStaticText;
+class wxSlider;
 
 namespace rms {
 namespace desktop {
@@ -28,6 +29,8 @@ private:
     void on_open_audio(wxCommandEvent& event);
     void on_play(wxCommandEvent& event);
     void on_stop(wxCommandEvent& event);
+    void on_pause(wxCommandEvent& event);
+    void on_seek(wxCommandEvent& event);
     void on_analyze(wxCommandEvent& event);
     void on_playback_timer(wxTimerEvent& event);
     void on_exit(wxCommandEvent& event);
@@ -46,6 +49,8 @@ private:
     wxStaticText* project_status_;
     wxButton* play_button_;
     wxButton* stop_button_;
+    wxButton* pause_button_;
+    wxSlider* position_slider_;
     wxButton* analyze_button_;
     wxStaticText* analysis_status_;
     std::string current_audio_name_;
