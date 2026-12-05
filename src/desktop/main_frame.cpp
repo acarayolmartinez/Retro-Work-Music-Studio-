@@ -43,7 +43,8 @@ public:
           sample_rate_(0),
           total_frames_(0),
           view_start_(0.0),
-          view_span_(1.0) {
+          view_span_(1.0),
+          playhead_fraction_(-1.0) {
         SetBackgroundStyle(wxBG_STYLE_PAINT);
         Bind(wxEVT_PAINT, &TimelineView::on_paint, this);
         Bind(wxEVT_MOUSEWHEEL, &TimelineView::on_mouse_wheel, this);
@@ -57,7 +58,17 @@ public:
         total_frames_ = total_frames;
         view_start_ = 0.0;
         view_span_ = 1.0;
+        playhead_fraction_ = -1.0;
         Refresh();
+    }
+
+    void set_playhead(double fraction) {
+        if (fraction < 0.0)
+            fraction = 0.0;
+        if (fraction > 1.0)
+            fraction = 1.0;
+        playhead_fraction_ = fraction;
+        Refresh(false);
     }
 
 private:
@@ -223,6 +234,17 @@ private:
             dc.DrawRoundedRectangle(x1, y + 1, x2 - x1,
                                     std::max(3, row_height - 2), 3);
         }
+
+        if (playhead_fraction_ >= 0.0 &&
+            playhead_fraction_ >= view_start_ &&
+            playhead_fraction_ <= view_start_ + view_span_) {
+            const double visible_fraction =
+                (playhead_fraction_ - view_start_) / view_span_;
+            const int playhead_x = left + static_cast<int>(
+                visible_fraction * static_cast<double>(plot_width));
+            dc.SetPen(wxPen(wxColour(255, 190, 75), 2));
+            dc.DrawLine(playhead_x, top, playhead_x, top + plot_height);
+        }
     }
 
     std::vector<audio::MelodyNote> notes_;
@@ -230,6 +252,7 @@ private:
     std::size_t total_frames_;
     double view_start_;
     double view_span_;
+    double playhead_fraction_;
 };
 
 class WaveformView : public wxPanel {
@@ -515,6 +538,7 @@ void MainFrame::on_stop(wxCommandEvent&) {
     playback_timer_.Stop();
     playback_controller_.stop();
     waveform_view_->set_playhead(0.0);
+    timeline_view_->set_playhead(0.0);
     refresh_transport_status();
     SetStatusText("Playback stopped");
 }
@@ -603,6 +627,7 @@ void MainFrame::refresh_playhead() {
         static_cast<double>(playback_controller_.position_frame()) /
         static_cast<double>(duration);
     waveform_view_->set_playhead(fraction);
+    timeline_view_->set_playhead(fraction);
 }
 
 void MainFrame::on_exit(wxCommandEvent&) {
