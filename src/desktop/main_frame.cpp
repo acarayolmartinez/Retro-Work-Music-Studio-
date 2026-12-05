@@ -15,6 +15,7 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/statusbr.h>
+#include <wx/slider.h>
 
 #include <algorithm>
 #include <cmath>
@@ -395,13 +396,25 @@ MainFrame::MainFrame()
     wxBoxSizer* transport_sizer = new wxBoxSizer(wxHORIZONTAL);
     play_button_ = new wxButton(root, wxID_ANY, "Play");
     stop_button_ = new wxButton(root, wxID_ANY, "Stop");
+    pause_button_ = new wxButton(root, wxID_ANY, "Pause");
+    stop_button_ = new wxButton(root, wxID_ANY, "Stop");
     play_button_->Enable(false);
+    pause_button_->Enable(false);
     stop_button_->Enable(false);
     play_button_->Bind(wxEVT_BUTTON, &MainFrame::on_play, this);
+    pause_button_->Bind(wxEVT_BUTTON, &MainFrame::on_pause, this);
     stop_button_->Bind(wxEVT_BUTTON, &MainFrame::on_stop, this);
 
+    position_slider_ = new wxSlider(root, wxID_ANY, 0, 0, 1000,
+                                    wxDefaultPosition, wxSize(220, -1),
+                                    wxSL_HORIZONTAL);
+    position_slider_->Enable(false);
+    position_slider_->Bind(wxEVT_SLIDER, &MainFrame::on_seek, this);
+
     transport_sizer->Add(play_button_, 0, wxRIGHT, 8);
+    transport_sizer->Add(pause_button_, 0, wxRIGHT, 8);
     transport_sizer->Add(stop_button_, 0, wxRIGHT, 8);
+    transport_sizer->Add(position_slider_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
     analyze_button_ = new wxButton(root, ID_BUTTON_ANALYZE, "Analyze");
     analyze_button_->Enable(false);
     analyze_button_->Bind(wxEVT_BUTTON, &MainFrame::on_analyze, this);
@@ -481,6 +494,48 @@ void MainFrame::on_play(wxCommandEvent&) {
     }
 
     playback_timer_.Start(100);
+    refresh_playhead();
+    refresh_transport_status();
+}
+
+void MainFrame::on_pause(wxCommandEvent&) {
+    if (!playback_controller_.has_output())
+        return;
+
+    if (playback_controller_.state() == audio::PlaybackState::Playing) {
+        playback_controller_.pause();
+        playback_timer_.Stop();
+        SetStatusText("Playback paused");
+    } else if (playback_controller_.state() == audio::PlaybackState::Paused) {
+        playback_controller_.play();
+        if (playback_controller_.state() == audio::PlaybackState::Playing) {
+            playback_timer_.Start(100);
+            SetStatusText("Playback resumed");
+        } else {
+            const std::string error = playback_controller_.output_error();
+            SetStatusText(error.empty()
+                ? "Unable to resume audio playback"
+                : wxString::FromUTF8(error.c_str()));
+        }
+    }
+    refresh_transport_status();
+}
+
+void MainFrame::on_seek(wxCommandEvent&) {
+    const std::size_t duration = playback_controller_.duration_frames();
+    if (duration == 0)
+        return;
+
+    const double fraction = static_cast<double>(position_slider_->GetValue()) /
+        static_cast<double>(position_slider_->GetMax());
+    const std::size_t frame = static_cast<std::size_t>(
+        fraction * static_cast<double>(duration));
+    playback_controller_.seek(frame);
+    refresh_playhead();
+    if (playback_controller_.state() != audio::PlaybackState::Playing &&
+        playback_controller_.state() != audio::PlaybackState::Paused) {
+        playback_timer_.Stop();
+    }
     refresh_transport_status();
 }
 
@@ -537,8 +592,7 @@ void MainFrame::on_analyze(wxCommandEvent&) {
 void MainFrame::on_stop(wxCommandEvent&) {
     playback_timer_.Stop();
     playback_controller_.stop();
-    waveform_view_->set_playhead(0.0);
-    timeline_view_->set_playhead(0.0);
+    refresh_playhead();
     refresh_transport_status();
     SetStatusText("Playback stopped");
 }
@@ -570,7 +624,10 @@ void MainFrame::refresh_project_view() {
         playback_controller_.unload();
         project_status_->SetLabel("No project loaded");
         play_button_->Enable(false);
+        pause_button_->Enable(false);
         stop_button_->Enable(false);
+        position_slider_->Enable(false);
+        position_slider_->SetValue(0);
         analyze_button_->Enable(false);
         timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
         analysis_status_->SetLabel("Analysis: no audio loaded.");
@@ -585,7 +642,10 @@ void MainFrame::refresh_project_view() {
     playback_controller_.load(*buffer, playback_settings, true);
     const bool output_ready = playback_controller_.has_output();
     play_button_->Enable(true);
+    pause_button_->Enable(output_ready);
     stop_button_->Enable(output_ready);
+    position_slider_->Enable(output_ready);
+    position_slider_->SetValue(0);
     analyze_button_->Enable(true);
     timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
     analysis_status_->SetLabel("Analysis: not run for this audio.");
@@ -611,9 +671,16 @@ void MainFrame::refresh_project_view() {
 }
 
 void MainFrame::refresh_transport_status() {
-    play_button_->Enable(playback_controller_.has_audio());
-    stop_button_->Enable(playback_controller_.has_output());
-    analyze_button_->Enable(playback_controller_.has_audio());
+    const bool has_audio = playback_controller_.has_audio();
+    const bool has_output = playback_controller_.has_output();
+    play_button_->Enable(has_audio);
+    pause_button_->Enable(has_output);
+    pause_button_->SetLabel(
+        playback_controller_.state() == audio::PlaybackState::Paused
+            ? "Resume" : "Pause");
+    stop_button_->Enable(has_output);
+    position_slider_->Enable(has_output && has_audio);
+    analyze_button_->Enable(has_audio);
 }
 
 void MainFrame::refresh_playhead() {
@@ -628,6 +695,12 @@ void MainFrame::refresh_playhead() {
         static_cast<double>(duration);
     waveform_view_->set_playhead(fraction);
     timeline_view_->set_playhead(fraction);
+    if (position_slider_ != 0) {
+        const int slider_value = static_cast<int>(
+            fraction * static_cast<double>(position_slider_->GetMax()));
+        position_slider_->SetValue(std::max(0, std::min(
+            position_slider_->GetMax(), slider_value)));
+    }
 }
 
 void MainFrame::on_exit(wxCommandEvent&) {
