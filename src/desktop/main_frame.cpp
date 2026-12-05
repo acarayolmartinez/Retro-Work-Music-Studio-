@@ -17,6 +17,7 @@
 #include <wx/statusbr.h>
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 
 #include <vector>
@@ -40,9 +41,12 @@ public:
                   wxBORDER_SIMPLE),
           notes_(),
           sample_rate_(0),
-          total_frames_(0) {
+          total_frames_(0),
+          view_start_(0.0),
+          view_span_(1.0) {
         SetBackgroundStyle(wxBG_STYLE_PAINT);
         Bind(wxEVT_PAINT, &TimelineView::on_paint, this);
+        Bind(wxEVT_MOUSEWHEEL, &TimelineView::on_mouse_wheel, this);
     }
 
     void set_notes(const std::vector<audio::MelodyNote>& notes,
@@ -51,10 +55,37 @@ public:
         notes_ = notes;
         sample_rate_ = sample_rate;
         total_frames_ = total_frames;
+        view_start_ = 0.0;
+        view_span_ = 1.0;
         Refresh();
     }
 
 private:
+    void on_mouse_wheel(wxMouseEvent& event) {
+        if (notes_.empty() || total_frames_ == 0)
+            return;
+
+        const double old_span = view_span_;
+        const double direction = event.GetWheelRotation() > 0 ? 1.0 : -1.0;
+        if (event.ControlDown()) {
+            const double factor = direction > 0 ? 0.8 : 1.25;
+            const double new_span = std::max(
+                0.02, std::min(1.0, old_span * factor));
+            const double anchor = view_start_ + old_span * 0.5;
+            const double anchor_ratio = 0.5;
+            view_span_ = new_span;
+            view_start_ = anchor - new_span * anchor_ratio;
+        } else {
+            view_start_ += direction * old_span * 0.15;
+        }
+
+        if (view_start_ < 0.0)
+            view_start_ = 0.0;
+        if (view_start_ + view_span_ > 1.0)
+            view_start_ = 1.0 - view_span_;
+        Refresh(false);
+    }
+
     static wxString note_name(int midi_note) {
         static const char* names[] = {
             "C", "C#", "D", "D#", "E", "F",
@@ -81,7 +112,8 @@ private:
         dc.SetBackground(wxBrush(wxColour(20, 25, 32)));
         dc.Clear();
         dc.SetTextForeground(wxColour(190, 200, 214));
-        dc.DrawText("Melody timeline", 12, 7);
+        dc.DrawText("Melody timeline  |  Ctrl+wheel: zoom  |  Wheel: scroll",
+                    12, 7);
 
         if (notes_.empty() || sample_rate_ == 0 || total_frames_ == 0 ||
             plot_width <= 0 || plot_height <= 0) {
@@ -126,15 +158,35 @@ private:
         const double duration_seconds =
             static_cast<double>(total_frames_) /
             static_cast<double>(sample_rate_);
-        const int seconds = static_cast<int>(duration_seconds) + 1;
-        for (int second = 0; second <= seconds; ++second) {
+        const double visible_start = view_start_ * duration_seconds;
+        const double visible_end =
+            (view_start_ + view_span_) * duration_seconds;
+        const double visible_duration = visible_end - visible_start;
+        double tick_seconds = 1.0;
+        if (visible_duration > 20.0)
+            tick_seconds = 5.0;
+        if (visible_duration > 50.0)
+            tick_seconds = 10.0;
+        if (visible_duration > 100.0)
+            tick_seconds = 20.0;
+        if (visible_duration < 5.0)
+            tick_seconds = 0.5;
+        if (visible_duration < 2.0)
+            tick_seconds = 0.2;
+        if (visible_duration < 0.8)
+            tick_seconds = 0.1;
+
+        const int first_tick = static_cast<int>(
+            std::ceil(visible_start / tick_seconds));
+        const int last_tick = static_cast<int>(
+            visible_end / tick_seconds);
+        for (int tick = first_tick; tick <= last_tick; ++tick) {
+            const double time = tick * tick_seconds;
             const int x = left + static_cast<int>(
-                static_cast<double>(second) / duration_seconds * plot_width);
-            if (x > left + plot_width)
-                break;
+                (time - visible_start) / visible_duration * plot_width);
             dc.SetPen(wxPen(wxColour(43, 52, 65), 1));
             dc.DrawLine(x, top, x, top + plot_height);
-            dc.DrawText(wxString::Format("%ds", second), x + 2,
+            dc.DrawText(wxString::Format("%.1fs", time), x + 2,
                         top + plot_height + 3);
         }
 
@@ -150,12 +202,19 @@ private:
             const double end_fraction =
                 static_cast<double>(note.start_frame + note.duration_frames) /
                 static_cast<double>(total_frames_);
+            if (end_fraction < view_start_ ||
+                start_fraction > view_start_ + view_span_)
+                continue;
+            const double clipped_start =
+                std::max(start_fraction, view_start_);
+            const double clipped_end =
+                std::min(end_fraction, view_start_ + view_span_);
             const int x1 = left + static_cast<int>(
-                start_fraction * plot_width);
-            const int note_width = std::max(
-                3, static_cast<int>(
-                    (end_fraction - start_fraction) * plot_width));
-            const int x2 = x1 + note_width;
+                (clipped_start - view_start_) / view_span_ * plot_width);
+            const int x2 = left + static_cast<int>(
+                (clipped_end - view_start_) / view_span_ * plot_width);
+            if (x2 <= x1)
+                continue;
             const int row_height = std::max(3, plot_height / note_range);
             const int y = top + (maximum_note - note.midi_note) *
                 plot_height / note_range;
@@ -169,6 +228,8 @@ private:
     std::vector<audio::MelodyNote> notes_;
     unsigned int sample_rate_;
     std::size_t total_frames_;
+    double view_start_;
+    double view_span_;
 };
 
 class WaveformView : public wxPanel {
