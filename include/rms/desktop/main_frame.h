@@ -53,6 +53,15 @@ private:
     wxSlider* position_slider_;
     wxButton* analyze_button_;
     wxStaticText* analysis_status_;
+    wxStaticText* tempo_value_;
+    wxStaticText* key_value_;
+    wxStaticText* duration_value_;
+    wxStaticText* meter_value_;
+    wxStaticText* melody_value_;
+    wxStaticText* transients_value_;
+    wxStaticText* peak_value_;
+    wxStaticText* rms_value_;
+    wxStaticText* confidence_value_;
     std::string current_audio_name_;
 
     wxDECLARE_EVENT_TABLE();
