@@ -138,6 +138,18 @@ add_test(
     COMMAND rms_test_tempo_estimator
 )
 
+add_executable(rms_test_time_signature_estimator
+    test_time_signature_estimator.cpp
+)
+target_link_libraries(rms_test_time_signature_estimator PRIVATE rms_core)
+if(MSVC)
+    target_compile_options(rms_test_time_signature_estimator PRIVATE /W4)
+else()
+    target_compile_options(rms_test_time_signature_estimator PRIVATE -Wall -Wextra -pedantic)
+endif()
+add_test(NAME rms.audio.time_signature_estimator
+         COMMAND rms_test_time_signature_estimator)
+
 add_executable(rms_test_key_detector
     test_key_detector.cpp
 )
