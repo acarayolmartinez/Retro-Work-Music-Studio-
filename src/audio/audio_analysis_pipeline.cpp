@@ -13,6 +13,7 @@ namespace audio {
 AudioAnalysisResult::AudioAnalysisResult()
     : metrics(),
       tempo(),
+      time_signature(),
       key(),
       transients(),
       melody(),
@@ -47,6 +48,10 @@ AudioAnalysisResult AudioAnalysisPipeline::analyze(
     result.tempo = TempoEstimator::estimate(
         result.transients,
         buffer.sample_rate());
+    if (result.tempo.bpm > 0.0) {
+        result.time_signature = TimeSignatureEstimator::estimate(
+            result.transients, buffer.sample_rate(), result.tempo.bpm);
+    }
 
     result.melody = MelodyTracker::track(
         buffer,
