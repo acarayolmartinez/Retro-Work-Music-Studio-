@@ -33,6 +33,21 @@ const int ID_BUTTON_ANALYZE = wxID_HIGHEST + 3;
 const int ID_MENU_EXIT = wxID_EXIT;
 const int ID_MENU_ABOUT = wxID_ABOUT;
 
+wxStaticText* add_analysis_metric(wxWindow* parent, wxSizer* grid,
+                                  const wxString& title,
+                                  const wxString& initial_value) {
+    wxBoxSizer* cell = new wxBoxSizer(wxVERTICAL);
+    wxStaticText* caption = new wxStaticText(parent, wxID_ANY, title);
+    wxFont caption_font = caption->GetFont();
+    caption_font.SetWeight(wxFONTWEIGHT_BOLD);
+    caption->SetFont(caption_font);
+    wxStaticText* value = new wxStaticText(parent, wxID_ANY, initial_value);
+    cell->Add(caption, 0, wxBOTTOM, 3);
+    cell->Add(value, 0, wxEXPAND);
+    grid->Add(cell, 1, wxEXPAND | wxALL, 6);
+    return value;
+}
+
 } // namespace
 
 class TimelineView : public wxPanel {
@@ -364,6 +379,15 @@ MainFrame::MainFrame()
       position_slider_(0),
       analyze_button_(0),
       analysis_status_(0),
+      tempo_value_(0),
+      key_value_(0),
+      duration_value_(0),
+      meter_value_(0),
+      melody_value_(0),
+      transients_value_(0),
+      peak_value_(0),
+      rms_value_(0),
+      confidence_value_(0),
       current_audio_name_() {
     wxMenu* file_menu = new wxMenu();
     file_menu->Append(ID_MENU_OPEN_AUDIO, "&Open Audio...\\tCtrl+O");
@@ -426,9 +450,26 @@ MainFrame::MainFrame()
 
     root_sizer->Add(transport_sizer, 0, wxEXPAND | wxALL, 12);
 
+    wxStaticBoxSizer* analysis_box =
+        new wxStaticBoxSizer(wxVERTICAL, root, "Musical analysis");
+    wxGridSizer* metrics_grid = new wxGridSizer(3, 6, 12);
+    tempo_value_ = add_analysis_metric(root, metrics_grid, "Tempo", "--");
+    key_value_ = add_analysis_metric(root, metrics_grid, "Key", "--");
+    duration_value_ = add_analysis_metric(root, metrics_grid, "Duration", "--");
+    meter_value_ = add_analysis_metric(root, metrics_grid, "Time signature",
+                                        "Not estimated");
+    melody_value_ = add_analysis_metric(root, metrics_grid, "Melody notes", "--");
+    transients_value_ = add_analysis_metric(root, metrics_grid, "Transients", "--");
+    peak_value_ = add_analysis_metric(root, metrics_grid, "Peak", "--");
+    rms_value_ = add_analysis_metric(root, metrics_grid, "RMS", "--");
+    confidence_value_ = add_analysis_metric(root, metrics_grid, "Confidence",
+                                             "--");
+    analysis_box->Add(metrics_grid, 1, wxEXPAND | wxALL, 4);
+    root_sizer->Add(analysis_box, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
+
     analysis_status_ = new wxStaticText(
         root, wxID_ANY, "Analysis: load audio and select Analyze.");
-    root_sizer->Add(analysis_status_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
+    root_sizer->Add(analysis_status_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 8);
     root->SetSizer(root_sizer);
 
     CreateStatusBar(1);
@@ -562,17 +603,22 @@ void MainFrame::on_analyze(wxCommandEvent&) {
         const wxString key = result.key.key.empty()
             ? wxString("Key unavailable")
             : wxString::FromUTF8(result.key.key.c_str());
-        const wxString summary =
-            "Analysis: " + bpm + "  |  Key: " + key +
-            wxString::Format(
-                "  |  Melody notes: %lu  |  Transients: %lu\n"
-                "Peak: %.3f  |  RMS: %.3f  |  Tempo confidence: %.2f  |  Key confidence: %.2f",
-                static_cast<unsigned long>(result.melody.size()),
-                static_cast<unsigned long>(result.transients.size()),
-                static_cast<double>(result.metrics.peak_amplitude),
-                static_cast<double>(result.metrics.rms_amplitude),
-                result.tempo.confidence, result.key.confidence);
-        analysis_status_->SetLabel(summary);
+        tempo_value_->SetLabel(bpm);
+        key_value_->SetLabel(key);
+        melody_value_->SetLabel(wxString::Format(
+            "%lu", static_cast<unsigned long>(result.melody.size())));
+        transients_value_->SetLabel(wxString::Format(
+            "%lu", static_cast<unsigned long>(result.transients.size())));
+        peak_value_->SetLabel(wxString::Format(
+            "%.3f", static_cast<double>(result.metrics.peak_amplitude)));
+        rms_value_->SetLabel(wxString::Format(
+            "%.3f", static_cast<double>(result.metrics.rms_amplitude)));
+        confidence_value_->SetLabel(wxString::Format(
+            "Tempo %.0f%% / Key %.0f%%",
+            result.tempo.confidence * 100.0,
+            result.key.confidence * 100.0));
+        analysis_status_->SetLabel(
+            "Analysis complete. Time signature is not estimated yet.");
         const audio::AudioBuffer* analyzed_buffer =
             project_manager_.project().audio();
         if (analyzed_buffer != 0) {
@@ -632,6 +678,15 @@ void MainFrame::refresh_project_view() {
         analyze_button_->Enable(false);
         timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
         analysis_status_->SetLabel("Analysis: no audio loaded.");
+        tempo_value_->SetLabel("--");
+        key_value_->SetLabel("--");
+        duration_value_->SetLabel("--");
+        meter_value_->SetLabel("Not estimated");
+        melody_value_->SetLabel("--");
+        transients_value_->SetLabel("--");
+        peak_value_->SetLabel("--");
+        rms_value_->SetLabel("--");
+        confidence_value_->SetLabel("--");
         return;
     }
 
@@ -650,6 +705,17 @@ void MainFrame::refresh_project_view() {
     analyze_button_->Enable(true);
     timeline_view_->set_notes(std::vector<audio::MelodyNote>(), 0, 0);
     analysis_status_->SetLabel("Analysis: not run for this audio.");
+    tempo_value_->SetLabel("--");
+    key_value_->SetLabel("--");
+    duration_value_->SetLabel(wxString::Format("%.2f s", 
+        static_cast<double>(buffer->frame_count()) /
+        static_cast<double>(buffer->sample_rate())));
+    meter_value_->SetLabel("Not estimated");
+    melody_value_->SetLabel("--");
+    transients_value_->SetLabel("--");
+    peak_value_->SetLabel("--");
+    rms_value_->SetLabel("--");
+    confidence_value_->SetLabel("--");
 
     const double duration =
         static_cast<double>(buffer->frame_count()) /
