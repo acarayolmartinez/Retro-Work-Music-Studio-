@@ -613,12 +613,20 @@ void MainFrame::on_analyze(wxCommandEvent&) {
             "%.3f", static_cast<double>(result.metrics.peak_amplitude)));
         rms_value_->SetLabel(wxString::Format(
             "%.3f", static_cast<double>(result.metrics.rms_amplitude)));
+        if (result.time_signature.valid()) {
+            meter_value_->SetLabel(wxString::Format(
+                "%d/%d", result.time_signature.numerator,
+                result.time_signature.denominator));
+        } else {
+            meter_value_->SetLabel("Uncertain");
+        }
         confidence_value_->SetLabel(wxString::Format(
-            "Tempo %.0f%% / Key %.0f%%",
+            "Tempo %.0f%% / Key %.0f%% / Meter %.0f%%",
             result.tempo.confidence * 100.0,
-            result.key.confidence * 100.0));
+            result.key.confidence * 100.0,
+            result.time_signature.confidence * 100.0));
         analysis_status_->SetLabel(
-            "Analysis complete. Time signature is not estimated yet.");
+            "Analysis complete. Meter is a heuristic estimate; verify by ear.");
         const audio::AudioBuffer* analyzed_buffer =
             project_manager_.project().audio();
         if (analyzed_buffer != 0) {
