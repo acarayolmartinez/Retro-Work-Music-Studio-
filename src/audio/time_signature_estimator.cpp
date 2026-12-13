@@ -84,20 +84,36 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
         return TimeSignatureEstimate();
 
     const int candidates[] = {2, 3, 4, 6};
+    double scores[4] = {-2.0, -2.0, -2.0, -2.0};
+    for (std::size_t c = 0; c < 4; ++c) {
+        const std::size_t lag = static_cast<std::size_t>(candidates[c]);
+        if (pulses.size() >= lag * 3)
+            scores[c] = correlation_at_lag(pulses, lag);
+    }
+
+    // Prefer the shorter meter when a longer candidate is merely its
+    // repeated harmonic. Keep 4 or 6 only when its periodicity is clearly
+    // stronger than the shorter divisor (e.g. a two-group 6/8 accent).
+    for (std::size_t c = 0; c < 4; ++c) {
+        for (std::size_t shorter = 0; shorter < c; ++shorter) {
+            if (candidates[c] % candidates[shorter] == 0 &&
+                scores[shorter] >= scores[c] - 0.05) {
+                scores[c] = -2.0;
+                break;
+            }
+        }
+    }
+
     int best_meter = 0;
     double best_score = -2.0;
     double second_score = -2.0;
-    for (std::size_t c = 0; c < sizeof(candidates) / sizeof(candidates[0]); ++c) {
-        const std::size_t lag = static_cast<std::size_t>(candidates[c]);
-        if (pulses.size() < lag * 3)
-            continue;
-        const double score = correlation_at_lag(pulses, lag);
-        if (score > best_score) {
+    for (std::size_t c = 0; c < 4; ++c) {
+        if (scores[c] > best_score) {
             second_score = best_score;
-            best_score = score;
+            best_score = scores[c];
             best_meter = candidates[c];
-        } else if (score > second_score) {
-            second_score = score;
+        } else if (scores[c] > second_score) {
+            second_score = scores[c];
         }
     }
 
