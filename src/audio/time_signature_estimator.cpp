@@ -62,6 +62,8 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
     const std::size_t first_frame = transients.front().frame_index;
     std::size_t expected_index = 0;
     for (std::size_t i = 0; i < transients.size(); ++i) {
+        if (transients[i].frame_index < first_frame)
+            continue;
         const double relative = static_cast<double>(
             transients[i].frame_index - first_frame) / beat_frames;
         const long beat_index = static_cast<long>(std::floor(relative + 0.5));
