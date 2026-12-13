@@ -7,6 +7,7 @@
 #include "rms/audio/musical_timeline.h"
 #include "rms/audio/tempo_estimator.h"
 #include "rms/audio/transient_detector.h"
+#include "rms/audio/time_signature_estimator.h"
 
 #include <vector>
 
@@ -17,6 +18,7 @@ namespace audio {
 struct AudioAnalysisResult {
     AudioMetrics metrics;
     TempoEstimate tempo;
+    TimeSignatureEstimate time_signature;
     KeyEstimate key;
     std::vector<Transient> transients;
     std::vector<MelodyNote> melody;
