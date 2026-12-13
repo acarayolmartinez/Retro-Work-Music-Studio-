@@ -1,0 +1,116 @@
+#include "rms/audio/time_signature_estimator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
+namespace rms {
+namespace audio {
+namespace {
+
+double correlation_at_lag(const std::vector<double>& values,
+                           std::size_t lag) {
+    if (lag == 0 || values.size() <= lag)
+        return 0.0;
+
+    double mean_a = 0.0;
+    double mean_b = 0.0;
+    const std::size_t count = values.size() - lag;
+    for (std::size_t i = 0; i < count; ++i) {
+        mean_a += values[i];
+        mean_b += values[i + lag];
+    }
+    mean_a /= static_cast<double>(count);
+    mean_b /= static_cast<double>(count);
+
+    double covariance = 0.0;
+    double variance_a = 0.0;
+    double variance_b = 0.0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const double a = values[i] - mean_a;
+        const double b = values[i + lag] - mean_b;
+        covariance += a * b;
+        variance_a += a * a;
+        variance_b += b * b;
+    }
+    const double denominator = std::sqrt(variance_a * variance_b);
+    return denominator > 1e-12 ? covariance / denominator : 0.0;
+}
+
+} // namespace
+
+TimeSignatureEstimate TimeSignatureEstimator::estimate(
+    const std::vector<Transient>& transients,
+    std::uint32_t sample_rate,
+    double bpm) {
+    if (sample_rate == 0 || !std::isfinite(bpm) || bpm <= 0.0)
+        throw std::invalid_argument("Invalid time-signature analysis input.");
+
+    if (transients.size() < 12)
+        return TimeSignatureEstimate();
+
+    const double beat_frames =
+        static_cast<double>(sample_rate) * 60.0 / bpm;
+    if (!std::isfinite(beat_frames) || beat_frames <= 0.0)
+        return TimeSignatureEstimate();
+
+    // Reject event streams whose spacing is not close to the estimated beat.
+    std::vector<double> pulses;
+    pulses.reserve(transients.size());
+    const std::size_t first_frame = transients.front().frame_index;
+    std::size_t expected_index = 0;
+    for (std::size_t i = 0; i < transients.size(); ++i) {
+        const double relative = static_cast<double>(
+            transients[i].frame_index - first_frame) / beat_frames;
+        const long beat_index = static_cast<long>(std::floor(relative + 0.5));
+        if (beat_index < 0)
+            continue;
+        const double error = std::fabs(relative - beat_index);
+        if (error > 0.22)
+            continue;
+        if (static_cast<std::size_t>(beat_index) >= pulses.size())
+            pulses.resize(static_cast<std::size_t>(beat_index) + 1, 0.0);
+        pulses[static_cast<std::size_t>(beat_index)] =
+            std::max(pulses[static_cast<std::size_t>(beat_index)],
+                     static_cast<double>(std::max(0.0f, transients[i].strength)));
+        expected_index = std::max(expected_index,
+            static_cast<std::size_t>(beat_index) + 1);
+    }
+    if (pulses.size() < 12 || expected_index < 12)
+        return TimeSignatureEstimate();
+
+    const int candidates[] = {2, 3, 4, 6};
+    int best_meter = 0;
+    double best_score = -2.0;
+    double second_score = -2.0;
+    for (std::size_t c = 0; c < sizeof(candidates) / sizeof(candidates[0]); ++c) {
+        const std::size_t lag = static_cast<std::size_t>(candidates[c]);
+        if (pulses.size() < lag * 3)
+            continue;
+        const double score = correlation_at_lag(pulses, lag);
+        if (score > best_score) {
+            second_score = best_score;
+            best_score = score;
+            best_meter = candidates[c];
+        } else if (score > second_score) {
+            second_score = score;
+        }
+    }
+
+    if (best_meter == 0 || best_score < 0.25)
+        return TimeSignatureEstimate();
+
+    const double separation = best_score - std::max(0.0, second_score);
+    const double confidence = std::max(0.0, std::min(1.0,
+        separation * 1.5 * std::max(0.0, best_score)));
+    if (confidence < 0.12)
+        return TimeSignatureEstimate();
+
+    return TimeSignatureEstimate(best_meter,
+        best_meter == 6 ? 8 : 4, confidence);
+}
+
+} // namespace audio
+} // namespace rms
