@@ -23,6 +23,21 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    std::vector<rms::audio::Transient> three_four;
+    const float waltz_pattern[] = {1.0f, 0.2f, 0.2f};
+    for (int i = 0; i < 30; ++i) {
+        three_four.push_back(rms::audio::Transient(
+            static_cast<std::size_t>(i * beat_frames), waltz_pattern[i % 3]));
+    }
+    const rms::audio::TimeSignatureEstimate waltz =
+        rms::audio::TimeSignatureEstimator::estimate(
+            three_four, sample_rate, 120.0);
+    if (!waltz.valid() || waltz.numerator != 3 ||
+        waltz.denominator != 4) {
+        std::cerr << "Expected a 3/4 estimate." << std::endl;
+        return EXIT_FAILURE;
+    }
+
     const std::vector<rms::audio::Transient> insufficient = {
         rms::audio::Transient(0, 1.0f),
         rms::audio::Transient(22050, 0.2f)
