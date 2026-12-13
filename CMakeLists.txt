@@ -24,6 +24,7 @@ add_library(rms_core
     src/audio/transient_detector.cpp
     src/audio/beat_interval_analyzer.cpp
     src/audio/tempo_estimator.cpp
+    src/audio/time_signature_estimator.cpp
     src/audio/key_detector.cpp
     src/audio/pitch_detector.cpp
     src/audio/melody_tracker.cpp
