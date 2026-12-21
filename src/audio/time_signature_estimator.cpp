@@ -40,6 +40,38 @@ double correlation_at_lag(const std::vector<double>& values,
     return denominator > 1e-12 ? covariance / denominator : 0.0;
 }
 
+double stable_periodicity_score(const std::vector<double>& values,
+                                std::size_t lag) {
+    const std::size_t segment_count = 4;
+    const std::size_t segment_size = values.size() / segment_count;
+    if (segment_size < lag * 3)
+        return 0.0;
+
+    double positive_sum = 0.0;
+    std::size_t positive_segments = 0;
+    for (std::size_t segment = 0; segment < segment_count; ++segment) {
+        std::vector<double> part;
+        const std::size_t begin = segment * segment_size;
+        const std::size_t end = segment + 1 == segment_count
+            ? values.size() : begin + segment_size;
+        part.insert(part.end(), values.begin() + begin, values.begin() + end);
+        const double score = correlation_at_lag(part, lag);
+        if (score > 0.0) {
+            positive_sum += score;
+            ++positive_segments;
+        }
+    }
+
+    if (positive_segments == 0)
+        return 0.0;
+    const double mean_positive =
+        positive_sum / static_cast<double>(segment_count);
+    const double consistency =
+        static_cast<double>(positive_segments) /
+        static_cast<double>(segment_count);
+    return mean_positive * consistency;
+}
+
 } // namespace
 
 TimeSignatureEstimate TimeSignatureEstimator::estimate(
@@ -122,8 +154,17 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
         return TimeSignatureEstimate();
 
     const double separation = best_score - std::max(0.0, second_score);
-    const double confidence = std::max(0.0, std::min(1.0,
+    double confidence = std::max(0.0, std::min(1.0,
         separation * 1.5 * std::max(0.0, best_score)));
+
+    // For 2/4, verify that the two-beat cycle persists across the whole
+    // recording rather than being caused by one isolated section. This
+    // stability term rewards repeatable accents in separate song sections.
+    if (best_meter == 2) {
+        const double stable_score = stable_periodicity_score(pulses, 2);
+        confidence = std::max(confidence,
+            std::min(1.0, stable_score * 0.5));
+    }
 
     // Two-beat meters can have a less pronounced energy contrast than
     // triple or four-beat patterns in melodic material. Accept a weaker
