@@ -1,4 +1,4 @@
-#include "rms/audio/tempo_estimator.h"
+#include "rms/audio/tempo_estimator.h"\n#include "rms/audio/audio_buffer.h"
 
 #include <cmath>
 #include <iostream>
@@ -72,7 +72,7 @@ int main() {
         return 1;
     }
 
-    bool rejected_invalid_range = false;
+    const std::uint32_t rate = 8000;\n    std::vector<float> melodic_samples(rate * 8, 0.0f);\n    const double pi = 3.14159265358979323846;\n    for (std::size_t i = 0; i < melodic_samples.size(); ++i) {\n        const double t = static_cast<double>(i) / rate;\n        const double phase = std::fmod(t, 0.5);\n        const double envelope = 0.15 + 0.85 * std::exp(-phase * 12.0);\n        melodic_samples[i] = static_cast<float>(0.5 * envelope *\n            std::sin(2.0 * pi * 440.0 * t));\n    }\n    const rms::audio::AudioBuffer melodic(rate, 1, melodic_samples);\n    const rms::audio::TempoEstimate audio_estimate =\n        rms::audio::TempoEstimator::estimate(melodic);\n    if (audio_estimate.bpm < 115.0 || audio_estimate.bpm > 125.0 ||\n        audio_estimate.confidence <= 0.0) {\n        std::cerr << "Melodic envelope tempo test failed: "\n                  << audio_estimate.bpm << " BPM, confidence "\n                  << audio_estimate.confidence << std::endl;\n        return 1;\n    }\n\n    bool rejected_invalid_range = false;
     try {
         rms::audio::TempoEstimator::estimate(
             events, 44100, 200.0, 100.0);
