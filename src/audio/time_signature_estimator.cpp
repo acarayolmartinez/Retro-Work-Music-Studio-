@@ -200,35 +200,57 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
     if (envelope.empty())
         return TimeSignatureEstimate();
 
-    const std::size_t beat_count = static_cast<std::size_t>(
-        static_cast<double>(buffer.frame_count()) / beat_frames);
-    if (beat_count < 12)
+    const double beat_bins =
+        beat_frames / static_cast<double>(window);
+    if (!std::isfinite(beat_bins) || beat_bins < 1.0)
         return TimeSignatureEstimate();
 
-    std::vector<Transient> beat_energy;
-    beat_energy.reserve(beat_count);
-    for (std::size_t beat = 0; beat < beat_count; ++beat) {
-        const std::size_t first = static_cast<std::size_t>(
-            static_cast<double>(beat) * beat_frames /
-            static_cast<double>(window));
-        const std::size_t last = std::min(envelope.size(),
-            static_cast<std::size_t>(
-                static_cast<double>(beat + 1) * beat_frames /
-                static_cast<double>(window)));
-        if (first >= last || first >= envelope.size())
-            break;
+    // The first downbeat is not necessarily at frame zero: recordings may
+    // contain leading silence, a pickup, or a short count-in. Test plausible
+    // phases within one beat and retain the strongest repeatable meter.
+    const std::size_t phase_count = static_cast<std::size_t>(
+        std::ceil(beat_bins));
+    TimeSignatureEstimate best_estimate;
+    for (std::size_t phase = 0; phase < phase_count; ++phase) {
+        const std::size_t available = envelope.size() > phase
+            ? envelope.size() - phase : 0;
+        const std::size_t beat_count = static_cast<std::size_t>(
+            static_cast<double>(available) / beat_bins);
+        if (beat_count < 12)
+            continue;
 
-        double sum = 0.0;
-        for (std::size_t i = first; i < last; ++i)
-            sum += envelope[i];
-        const float mean_energy = static_cast<float>(
-            sum / static_cast<double>(last - first));
-        beat_energy.push_back(Transient(
-            static_cast<std::size_t>(static_cast<double>(beat) * beat_frames),
-            mean_energy));
+        std::vector<Transient> beat_energy;
+        beat_energy.reserve(beat_count);
+        for (std::size_t beat = 0; beat < beat_count; ++beat) {
+            const std::size_t first = phase + static_cast<std::size_t>(
+                static_cast<double>(beat) * beat_bins);
+            const std::size_t last = std::min(envelope.size(),
+                phase + static_cast<std::size_t>(
+                    static_cast<double>(beat + 1) * beat_bins));
+            if (first >= last || first >= envelope.size())
+                break;
+
+            double sum = 0.0;
+            for (std::size_t i = first; i < last; ++i)
+                sum += envelope[i];
+            const float mean_energy = static_cast<float>(
+                sum / static_cast<double>(last - first));
+            beat_energy.push_back(Transient(
+                static_cast<std::size_t>(
+                    static_cast<double>(beat) * beat_frames),
+                mean_energy));
+        }
+
+        const TimeSignatureEstimate candidate =
+            estimate(beat_energy, buffer.sample_rate(), bpm);
+        if (candidate.valid() &&
+            (!best_estimate.valid() ||
+             candidate.confidence > best_estimate.confidence)) {
+            best_estimate = candidate;
+        }
     }
 
-    return estimate(beat_energy, buffer.sample_rate(), bpm);
+    return best_estimate;
 }
 
 } // namespace audio
