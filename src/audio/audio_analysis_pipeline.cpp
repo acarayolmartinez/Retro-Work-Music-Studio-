@@ -45,9 +45,13 @@ AudioAnalysisResult AudioAnalysisPipeline::analyze(
         config.transient_threshold,
         config.minimum_transient_gap_frames);
 
-    result.tempo = TempoEstimator::estimate(
-        result.transients,
-        buffer.sample_rate());
+    result.tempo = TempoEstimator::estimate(buffer);
+    if (result.tempo.confidence < 0.05) {
+        const TempoEstimate transient_tempo = TempoEstimator::estimate(
+            result.transients, buffer.sample_rate());
+        if (transient_tempo.confidence > result.tempo.confidence)
+            result.tempo = transient_tempo;
+    }
     if (result.tempo.bpm > 0.0 && result.tempo.confidence >= 0.05) {
         result.time_signature = TimeSignatureEstimator::estimate(
             result.transients, buffer.sample_rate(), result.tempo.bpm);
