@@ -1,4 +1,5 @@
 #include "rms/audio/time_signature_estimator.h"
+#include "rms/audio/audio_analyzer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -128,6 +129,58 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
 
     return TimeSignatureEstimate(best_meter,
         best_meter == 6 ? 8 : 4, confidence);
+}
+
+
+TimeSignatureEstimate TimeSignatureEstimator::estimate(
+    const AudioBuffer& buffer,
+    double bpm) {
+    if (buffer.sample_rate() == 0 || !std::isfinite(bpm) || bpm <= 0.0)
+        throw std::invalid_argument("Invalid time-signature analysis input.");
+
+    const double beat_frames =
+        static_cast<double>(buffer.sample_rate()) * 60.0 / bpm;
+    if (!std::isfinite(beat_frames) || beat_frames <= 0.0)
+        return TimeSignatureEstimate();
+
+    // A short RMS envelope captures sustained melodic energy changes that
+    // the threshold-based transient detector can miss.
+    const std::size_t window = std::max<std::size_t>(
+        1, static_cast<std::size_t>(buffer.sample_rate() / 20));
+    const std::vector<float> envelope =
+        AudioAnalyzer::rms_envelope(buffer, window);
+    if (envelope.empty())
+        return TimeSignatureEstimate();
+
+    const std::size_t beat_count = static_cast<std::size_t>(
+        static_cast<double>(buffer.frame_count()) / beat_frames);
+    if (beat_count < 12)
+        return TimeSignatureEstimate();
+
+    std::vector<Transient> beat_energy;
+    beat_energy.reserve(beat_count);
+    for (std::size_t beat = 0; beat < beat_count; ++beat) {
+        const std::size_t first = static_cast<std::size_t>(
+            static_cast<double>(beat) * beat_frames /
+            static_cast<double>(window));
+        const std::size_t last = std::min(envelope.size(),
+            static_cast<std::size_t>(
+                static_cast<double>(beat + 1) * beat_frames /
+                static_cast<double>(window)));
+        if (first >= last || first >= envelope.size())
+            break;
+
+        double sum = 0.0;
+        for (std::size_t i = first; i < last; ++i)
+            sum += envelope[i];
+        const float mean_energy = static_cast<float>(
+            sum / static_cast<double>(last - first));
+        beat_energy.push_back(Transient(
+            static_cast<std::size_t>(static_cast<double>(beat) * beat_frames),
+            mean_energy));
+    }
+
+    return estimate(beat_energy, buffer.sample_rate(), bpm);
 }
 
 } // namespace audio
