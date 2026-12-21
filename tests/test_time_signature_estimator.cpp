@@ -103,6 +103,28 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    // A short leading silence shifts the musical downbeat away from frame
+    // zero. The full-audio estimator should search the beat phase.
+    std::vector<float> shifted_two_four_samples(1400, 0.0f);
+    for (int frame = 0; frame < frames_per_beat * 16; ++frame) {
+        const int beat = frame / frames_per_beat;
+        const double phase = 2.0 * 3.14159265358979323846 *
+            220.0 * static_cast<double>(frame) / melodic_rate;
+        shifted_two_four_samples.push_back(
+            melodic_two_four[beat % 2] *
+            static_cast<float>(0.5 * std::sin(phase)));
+    }
+    const rms::audio::AudioBuffer shifted_two_four_buffer(
+        melodic_rate, 1, shifted_two_four_samples);
+    const rms::audio::TimeSignatureEstimate shifted_meter =
+        rms::audio::TimeSignatureEstimator::estimate(
+            shifted_two_four_buffer, 120.0);
+    if (!shifted_meter.valid() || shifted_meter.numerator != 2 ||
+        shifted_meter.denominator != 4) {
+        std::cerr << "Expected 2/4 with leading silence." << std::endl;
+        return EXIT_FAILURE;
+    }
+
     const std::vector<rms::audio::Transient> insufficient = {
         rms::audio::Transient(0, 1.0f),
         rms::audio::Transient(22050, 0.2f)
