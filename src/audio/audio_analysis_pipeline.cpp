@@ -54,7 +54,7 @@ AudioAnalysisResult AudioAnalysisPipeline::analyze(
     }
     if (result.tempo.bpm > 0.0 && result.tempo.confidence >= 0.05) {
         result.time_signature = TimeSignatureEstimator::estimate(
-            result.transients, buffer.sample_rate(), result.tempo.bpm);
+            buffer, result.tempo.bpm);
     }
 
     result.melody = MelodyTracker::track(
