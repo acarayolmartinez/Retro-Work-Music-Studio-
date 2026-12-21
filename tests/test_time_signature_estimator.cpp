@@ -24,6 +24,23 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    // A clear two-beat accent cycle must be identified as 2/4.
+    std::vector<rms::audio::Transient> two_four;
+    const float two_four_pattern[] = {1.0f, 0.22f};
+    for (int i = 0; i < 32; ++i) {
+        two_four.push_back(rms::audio::Transient(
+            static_cast<std::size_t>(i * beat_frames),
+            two_four_pattern[i % 2]));
+    }
+    const rms::audio::TimeSignatureEstimate march =
+        rms::audio::TimeSignatureEstimator::estimate(
+            two_four, sample_rate, 120.0);
+    if (!march.valid() || march.numerator != 2 ||
+        march.denominator != 4) {
+        std::cerr << "Expected a 2/4 estimate." << std::endl;
+        return EXIT_FAILURE;
+    }
+
     std::vector<rms::audio::Transient> three_four;
     const float waltz_pattern[] = {1.0f, 0.2f, 0.2f};
     for (int i = 0; i < 30; ++i) {
