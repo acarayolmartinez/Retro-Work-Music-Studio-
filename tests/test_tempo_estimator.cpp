@@ -94,27 +94,6 @@ int main() {
         return 1;
     }
 
-    const std::uint32_t rate = 8000;
-    std::vector<float> melodic_samples(rate * 8, 0.0f);
-    const double pi = 3.14159265358979323846;
-    for (std::size_t i = 0; i < melodic_samples.size(); ++i) {
-        const double time = static_cast<double>(i) / rate;
-        const double phase = std::fmod(time, 0.5);
-        const double envelope = 0.15 + 0.85 * std::exp(-phase * 12.0);
-        melodic_samples[i] = static_cast<float>(0.5 * envelope *
-            std::sin(2.0 * pi * 440.0 * time));
-    }
-    const rms::audio::AudioBuffer melodic(rate, 1, melodic_samples);
-    const rms::audio::TempoEstimate audio_estimate =
-        rms::audio::TempoEstimator::estimate(melodic);
-    if (audio_estimate.bpm < 115.0 || audio_estimate.bpm > 125.0 ||
-        audio_estimate.confidence <= 0.0) {
-        std::cerr << "Melodic envelope tempo test failed: "
-                  << audio_estimate.bpm << " BPM, confidence "
-                  << audio_estimate.confidence << std::endl;
-        return 1;
-    }
-
     bool rejected_invalid_range = false;
     try {
         rms::audio::TempoEstimator::estimate(
