@@ -48,7 +48,7 @@ AudioAnalysisResult AudioAnalysisPipeline::analyze(
     result.tempo = TempoEstimator::estimate(
         result.transients,
         buffer.sample_rate());
-    if (result.tempo.bpm > 0.0) {
+    if (result.tempo.bpm > 0.0 && result.tempo.confidence >= 0.05) {
         result.time_signature = TimeSignatureEstimator::estimate(
             result.transients, buffer.sample_rate(), result.tempo.bpm);
     }
