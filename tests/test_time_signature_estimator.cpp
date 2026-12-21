@@ -81,6 +81,28 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    // The full-audio RMS path must also retain a two-beat cycle.
+    std::vector<float> two_four_samples;
+    const float melodic_two_four[] = {1.0f, 0.22f};
+    for (int frame = 0; frame < frames_per_beat * 16; ++frame) {
+        const int beat = frame / frames_per_beat;
+        const double phase = 2.0 * 3.14159265358979323846 *
+            220.0 * static_cast<double>(frame) / melodic_rate;
+        two_four_samples.push_back(melodic_two_four[beat % 2] *
+            static_cast<float>(0.5 * std::sin(phase)));
+    }
+    const rms::audio::AudioBuffer two_four_buffer(
+        melodic_rate, 1, two_four_samples);
+    const rms::audio::TimeSignatureEstimate melodic_two_four_estimate =
+        rms::audio::TimeSignatureEstimator::estimate(two_four_buffer, 120.0);
+    if (!melodic_two_four_estimate.valid() ||
+        melodic_two_four_estimate.numerator != 2 ||
+        melodic_two_four_estimate.denominator != 4) {
+        std::cerr << "Expected 2/4 from full-audio melodic energy."
+                  << std::endl;
+        return EXIT_FAILURE;
+    }
+
     const std::vector<rms::audio::Transient> insufficient = {
         rms::audio::Transient(0, 1.0f),
         rms::audio::Transient(22050, 0.2f)
