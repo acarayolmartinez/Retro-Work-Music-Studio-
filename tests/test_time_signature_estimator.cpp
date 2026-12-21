@@ -36,7 +36,7 @@ int main() {
         rms::audio::TimeSignatureEstimator::estimate(
             two_four, sample_rate, 120.0);
     if (!march.valid() || march.numerator != 2 ||
-        march.denominator != 4) {
+        march.denominator != 4 || march.confidence < 0.45) {
         std::cerr << "Expected a 2/4 estimate." << std::endl;
         return EXIT_FAILURE;
     }
