@@ -2,6 +2,7 @@
 #define RMS_AUDIO_TIME_SIGNATURE_ESTIMATOR_H
 
 #include "rms/audio/transient_detector.h"
+#include "rms/audio/audio_buffer.h"
 
 #include <cstdint>
 #include <vector>
@@ -30,6 +31,11 @@ public:
     static TimeSignatureEstimate estimate(
         const std::vector<Transient>& transients,
         std::uint32_t sample_rate,
+        double bpm);
+
+    // Estimates meter from beat-aligned RMS energy over the complete signal.
+    static TimeSignatureEstimate estimate(
+        const AudioBuffer& buffer,
         double bpm);
 };
 
