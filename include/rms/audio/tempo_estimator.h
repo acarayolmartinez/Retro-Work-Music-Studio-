@@ -2,6 +2,7 @@
 #define RMS_AUDIO_TEMPO_ESTIMATOR_H
 
 #include "rms/audio/transient_detector.h"
+#include "rms/audio/audio_buffer.h"
 
 #include <cstdint>
 #include <vector>
@@ -28,7 +29,7 @@ public:
         double minimum_bpm = 40.0,
         double maximum_bpm = 240.0);
 
-    // Compatibility method: returns only the estimated BPM.
+    // Estimates periodic energy changes for melodic audio.\n    static TempoEstimate estimate(\n        const AudioBuffer& buffer,\n        double minimum_bpm = 40.0,\n        double maximum_bpm = 240.0);\n\n    // Compatibility method: returns only the estimated BPM.
     static double estimate_bpm(
         const std::vector<Transient>& transients,
         std::uint32_t sample_rate,
