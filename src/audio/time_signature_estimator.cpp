@@ -118,13 +118,20 @@ TimeSignatureEstimate TimeSignatureEstimator::estimate(
         }
     }
 
-    if (best_meter == 0 || best_score < 0.25)
+    if (best_meter == 0)
         return TimeSignatureEstimate();
 
     const double separation = best_score - std::max(0.0, second_score);
     const double confidence = std::max(0.0, std::min(1.0,
         separation * 1.5 * std::max(0.0, best_score)));
-    if (confidence < 0.12)
+
+    // Two-beat meters can have a less pronounced energy contrast than
+    // triple or four-beat patterns in melodic material. Accept a weaker
+    // 2-beat periodicity, but preserve a non-zero confidence requirement
+    // so a flat or ambiguous envelope is not labelled 2/4.
+    const double minimum_score = best_meter == 2 ? 0.10 : 0.25;
+    const double minimum_confidence = best_meter == 2 ? 0.08 : 0.12;
+    if (best_score < minimum_score || confidence < minimum_confidence)
         return TimeSignatureEstimate();
 
     return TimeSignatureEstimate(best_meter,
