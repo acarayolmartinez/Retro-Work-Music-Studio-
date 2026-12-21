@@ -1,4 +1,5 @@
 #include "rms/audio/time_signature_estimator.h"
+#include "rms/audio/audio_buffer.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -35,6 +36,31 @@ int main() {
     if (!waltz.valid() || waltz.numerator != 3 ||
         waltz.denominator != 4) {
         std::cerr << "Expected a 3/4 estimate." << std::endl;
+        return EXIT_FAILURE;
+    }
+
+
+    // The full-audio path must recover meter from sustained melodic energy,
+    // even when no explicit transient list is supplied.
+    const std::uint32_t melodic_rate = 8000;
+    const int frames_per_beat = 4000;
+    const float energy_pattern[] = {1.0f, 0.25f, 0.45f, 0.25f};
+    std::vector<float> melodic_samples;
+    for (int frame = 0; frame < frames_per_beat * 16; ++frame) {
+        const int beat = frame / frames_per_beat;
+        const double phase = 2.0 * 3.14159265358979323846 *
+            220.0 * static_cast<double>(frame) / melodic_rate;
+        melodic_samples.push_back(energy_pattern[beat % 4] *
+            static_cast<float>(0.5 * std::sin(phase)));
+    }
+    const rms::audio::AudioBuffer melodic_buffer(
+        melodic_rate, 1, melodic_samples);
+    const rms::audio::TimeSignatureEstimate melodic_meter =
+        rms::audio::TimeSignatureEstimator::estimate(melodic_buffer, 120.0);
+    if (!melodic_meter.valid() || melodic_meter.numerator != 4 ||
+        melodic_meter.denominator != 4) {
+        std::cerr << "Expected 4/4 from full-audio melodic energy."
+                  << std::endl;
         return EXIT_FAILURE;
     }
 
